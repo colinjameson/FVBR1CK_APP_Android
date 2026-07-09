@@ -39,7 +39,7 @@ private fun App() {
                     supportsDepth = true, // depth availability is detected inside the scan screen
                     onBeginScan = { dest = Destination.DESIGNER },
                     onUseDemo = {
-                        app.setMeasurements(BodyMeasurements.demo)
+                        app.setMeasurements(BodyMeasurements.DEMO)
                         dest = Destination.DESIGNER
                     }
                 )

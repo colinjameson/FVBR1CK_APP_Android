@@ -16,7 +16,7 @@ class AvatarScene(
     engine: Engine,
     measurements: io.xtinct.fvbr1ck.models.BodyMeasurements? = null
 ) {
-    val avatar: AvatarMesh = AvatarMesh(engine, measurements ?: io.xtinct.fvbr1ck.models.BodyMeasurements.demo())
+    val avatar: AvatarMesh = AvatarMesh(engine, measurements ?: io.xtinct.fvbr1ck.models.BodyMeasurements.DEMO)
     private val overlays: MutableMap<GarmentCategory, Int> = mutableMapOf()
     private var currentOutfit = Outfit()
 

@@ -17,7 +17,7 @@ import kotlin.math.PI
  */
 class AvatarMesh(
     engine: Engine,
-    measurements: BodyMeasurements = BodyMeasurements.demo()
+    measurements: BodyMeasurements = BodyMeasurements.DEMO
 ) {
     val root: Int
     val head: Int
