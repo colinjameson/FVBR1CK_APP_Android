@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
 }
 
@@ -91,8 +92,21 @@ dependencies {
     // DataStore for preferences
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 
-    // ARCore (depth-aware body tracking) — optional capability
+    // ARCore — Depth API for ToF devices + camera intrinsics for
+    // landmark unprojection when there's no depth.
     implementation("com.google.ar:core:1.45.0")
+
+    // CameraX feeds the ML Kit pose detector on devices without a ToF
+    // sensor (and provides the shared preview surface either way).
+    implementation("androidx.camera:camera-core:1.3.4")
+    implementation("androidx.camera:camera-camera2:1.3.4")
+    implementation("androidx.camera:camera-lifecycle:1.3.4")
+    implementation("androidx.camera:camera-view:1.3.4")
+
+    // Google ML Kit — Pose Detection (33-point BlazePose, on-device).
+    // This is the universal body-tracking fallback.
+    implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
+    implementation("com.google.mlkit:pose-detection-accurate:18.0.0-beta5")
 
     // Filament for the 3D avatar + PBR fabrics (Android equivalent of SceneKit)
     implementation("com.google.android.filament:filament-android:1.51.5")

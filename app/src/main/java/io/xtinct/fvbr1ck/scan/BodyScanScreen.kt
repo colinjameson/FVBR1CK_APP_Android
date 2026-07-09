@@ -1,11 +1,18 @@
 package io.xtinct.fvbr1ck.scan
 
+import android.app.Activity
+import android.content.Context
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -15,8 +22,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import io.xtinct.fvbr1ck.designsystem.HUDButton
 import io.xtinct.fvbr1ck.designsystem.HUDStyle
 import io.xtinct.fvbr1ck.designsystem.StatusPill
@@ -25,85 +36,105 @@ import io.xtinct.fvbr1ck.models.BodyMeasurements
 import io.xtinct.fvbr1ck.models.LengthUnit
 
 /**
- * Compose host for the AR body scan. Drives a [BodyScanCoordinator] via
- * coroutine state, paints a cyberpunk HUD on top of the camera feed.
+ * Compose host for the Android body scan. Drives a [BodyScanCoordinator] via
+ * StateFlow, paints a cyberpunk HUD on top of a CameraX preview.
  *
- * The `cameraSurface` is left as a Composable lambda so the actual ARCore
- * view can be plugged in by the host (see `MainActivity`).
+ * For devices that have ARCore + a depth sensor we would swap the
+ * CameraX preview for the ARCore view; the rest of the UI is identical
+ * because the coordinator exposes a single [BodyScanState] state model.
  */
 @Composable
 fun BodyScanScreen(
+    activity: Activity,
     coordinator: BodyScanCoordinator,
-    cameraSurface: @Composable () -> Unit,
     onComplete: (BodyMeasurements) -> Unit,
     onCancel: () -> Unit
 ) {
-    val phase by coordinator.phase.collectAsState()
+    val state by coordinator.state.collectAsState()
+    val caps by coordinator.capabilities.collectAsState()
     var unit by remember { mutableStateOf(LengthUnit.CM) }
 
-    LaunchedEffect(Unit) { coordinator.start() }
+    LaunchedEffect(Unit) { coordinator.start(activity) }
+    DisposableEffect(Unit) { onDispose { coordinator.stop() } }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        cameraSurface()
+        CameraXPreview(modifier = Modifier.fillMaxSize())
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             TopHUD(
-                supportsLiDAR = coordinator.supportsLiDAR.value,
-                jointsReady = coordinator.jointsReady.value,
-                bodyDistanceM = coordinator.bodyDistanceM.value,
-                meshAnchorCount = coordinator.meshAnchorCount.value,
-                onCancel = {
-                    coordinator.stop()
-                    onCancel()
-                }
+                depthReady = caps.depthSupported,
+                state = state,
+                onCancel = onCancel
             )
             Spacer(Modifier.weight(1f))
             BottomHUD(
-                statusText = coordinator.statusText.value,
-                progress = progressOf(phase),
+                state = state,
                 onDemo = { coordinator.commitDemoScan() }
             )
         }
 
-        val current = phase
-        if (current is BodyScanState.Done) {
-            ScanResultsCard(
-                measurements = current.measurements,
+        when (val s = state) {
+            is BodyScanState.Done -> ScanResultsCard(
+                measurements = s.measurements,
                 unit = unit,
                 onChangeUnit = { unit = it },
-                onAccept = { onComplete(current.measurements) },
-                onRescan = { coordinator.start() }
+                onAccept = { onComplete(s.measurements) },
+                onRescan = { coordinator.start(activity) }
             )
-        }
-        if (current is BodyScanState.Error) {
-            ErrorOverlay(
-                message = current.message,
+            is BodyScanState.Error -> ErrorOverlay(
+                message = s.message,
                 onCancel = onCancel,
                 onDemo = { coordinator.commitDemoScan() }
             )
+            else -> Unit
         }
     }
 }
 
+/**
+ * CameraX preview — the always-on RGB feed. When ARCore depth is
+ * available, the depth sampler piggybacks on the same image stream
+ * to produce world-space point clouds.
+ */
+@Composable
+private fun CameraXPreview(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            val previewView = PreviewView(ctx)
+            val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+            cameraProviderFuture.addListener({
+                val provider = cameraProviderFuture.get()
+                val preview = Preview.Builder().build().also {
+                    it.setSurfaceProvider(previewView.surfaceProvider)
+                }
+                try {
+                    provider.unbindAll()
+                    provider.bindToLifecycle(
+                        lifecycleOwner,
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        preview
+                    )
+                } catch (e: Exception) {
+                    // Camera unavailable — the HUD still works for demo mode.
+                }
+            }, ContextCompat.getMainExecutor(ctx))
+            previewView
+        }
+    )
+}
+
 @Composable
 private fun TopHUD(
-    supportsLiDAR: Boolean,
-    jointsReady: Boolean,
-    bodyDistanceM: Float,
-    meshAnchorCount: Int,
+    depthReady: Boolean,
+    state: BodyScanState,
     onCancel: () -> Unit
 ) {
     Row(verticalAlignment = Alignment.Top) {
         IconButton(onClick = onCancel) {
-            Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = "Cancel",
-                tint = Theme.bone
-            )
+            Icon(Icons.Filled.Close, contentDescription = "Cancel", tint = Theme.bone)
         }
         Spacer(Modifier.weight(1f))
         Column(
@@ -111,24 +142,14 @@ private fun TopHUD(
             horizontalAlignment = Alignment.End
         ) {
             StatusPill(
-                text = "LiDAR ${if (supportsLiDAR) "OK" else "OFF"}",
-                color = if (supportsLiDAR) Theme.emerald else Theme.warning,
-                icon = "📡"
+                text = "DEPTH ${if (depthReady) "OK" else "OFF"}",
+                color = if (depthReady) Theme.emerald else Theme.warning,
+                icon = "◉"
             )
             StatusPill(
-                text = "BODY ${if (jointsReady) "LOCKED" else "SEEK"}",
-                color = if (jointsReady) Theme.violetGlow else Theme.warning,
-                icon = "🚶"
-            )
-            StatusPill(
-                text = "RANGE %.1fm".format(bodyDistanceM),
-                color = Theme.bone,
-                icon = "↔"
-            )
-            StatusPill(
-                text = "MESH $meshAnchorCount",
-                color = Theme.bone,
-                icon = "▦"
+                text = "BODY ${if (state is BodyScanState.Capturing && state.progress > 0.1f) "LOCKED" else "SEEK"}",
+                color = if (state is BodyScanState.Capturing) Theme.violetGlow else Theme.warning,
+                icon = "◢"
             )
         }
     }
@@ -136,10 +157,23 @@ private fun TopHUD(
 
 @Composable
 private fun BottomHUD(
-    statusText: String,
-    progress: Float,
+    state: BodyScanState,
     onDemo: () -> Unit
 ) {
+    val status = when (state) {
+        is BodyScanState.Idle -> "Awaiting body lock"
+        is BodyScanState.Searching -> "Move 2 m back. Aim phone at the subject from head to ankles."
+        is BodyScanState.Capturing ->
+            "Capturing mesh · ${(state.progress * 100).toInt()}%"
+        is BodyScanState.Done -> "Scan complete"
+        is BodyScanState.Error -> "Scan error"
+    }
+    val progress = when (state) {
+        is BodyScanState.Capturing -> state.progress
+        is BodyScanState.Done -> 1f
+        else -> 0f
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(
             modifier = Modifier
@@ -148,7 +182,7 @@ private fun BottomHUD(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = statusText.uppercase(), color = Theme.bone, fontSize = 13.sp)
+            Text(text = status.uppercase(), color = Theme.bone, fontSize = 13.sp)
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -160,19 +194,9 @@ private fun BottomHUD(
                 color = Theme.violetGlow,
                 trackColor = Theme.carbon
             )
-            HUDButton(
-                label = "Demo Scan",
-                style = HUDStyle.Ghost,
-                onClick = onDemo
-            )
+            HUDButton("Demo Scan", style = HUDStyle.Ghost, onClick = onDemo)
         }
     }
-}
-
-private fun progressOf(state: BodyScanState): Float = when (state) {
-    is BodyScanState.Capturing -> state.progress.toFloat()
-    is BodyScanState.Done -> 1f
-    else -> 0f
 }
 
 @Composable
@@ -186,7 +210,7 @@ private fun ScanResultsCard(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Theme.void.copy(alpha = 0.9f)),
+            .background(Theme.void.copy(alpha = 0.92f)),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -197,22 +221,10 @@ private fun ScanResultsCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("SCAN COMPLETE", color = Theme.bone, fontSize = 18.sp)
-            Text(
-                "Height: ${measurements.heightCM.format(unit)}",
-                color = Theme.bone, fontSize = 14.sp
-            )
-            Text(
-                "Chest: ${measurements.chestCircumferenceCM.format(unit)}",
-                color = Theme.bone, fontSize = 14.sp
-            )
-            Text(
-                "Waist: ${measurements.waistCircumferenceCM.format(unit)}",
-                color = Theme.bone, fontSize = 14.sp
-            )
-            Text(
-                "Hip: ${measurements.hipCircumferenceCM.format(unit)}",
-                color = Theme.bone, fontSize = 14.sp
-            )
+            Text("Height: ${measurements.heightCM.format(unit)}", color = Theme.bone, fontSize = 14.sp)
+            Text("Chest: ${measurements.chestCircumferenceCM.format(unit)}", color = Theme.bone, fontSize = 14.sp)
+            Text("Waist: ${measurements.waistCircumferenceCM.format(unit)}", color = Theme.bone, fontSize = 14.sp)
+            Text("Hip: ${measurements.hipCircumferenceCM.format(unit)}", color = Theme.bone, fontSize = 14.sp)
             Text(
                 "Size: ${measurements.derivedSize}    Confidence: ${"%.0f".format(measurements.confidence * 100)}%",
                 color = Theme.violetGlow, fontSize = 14.sp

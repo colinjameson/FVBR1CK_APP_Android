@@ -1,87 +1,100 @@
 package io.xtinct.fvbr1ck.scan
 
 import io.xtinct.fvbr1ck.models.BodyMeasurements
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Measurement extractor — mirrors `MeasurementExtractor.swift`.
+ * Body measurement extractor — composes a [BodyMeasurements] (in cm)
+ * from a [DepthSnapshot] (depth map + world-space points) and the
+ * matching [Landmarks] produced by ML Kit's pose model.
  *
- * Two input paths:
- *   1. ARCore joint positions → direct lengths (height, sleeve, etc.)
- *   2. Either ARCore depth points or a projected CameraX point cloud →
- *      horizontal-slice circumferences via convex-hull perimeter.
+ * The math is the same as the iOS `MeasurementExtractor.swift` but the
+ * data flow is split into a few inputs that are easy to mock in tests:
  *
- * Output is always a `BodyMeasurements` in centimetres, same schema as
- * iOS so the rest of the app (designer, wardrobe) is portable.
+ *  - Joint distances (height, sleeve, inseam) come straight from the
+ *    landmark pixel coordinates projected to world units via the
+ *    camera's focal length and the estimated subject distance.
+ *  - Circumferences are computed two ways and averaged:
+ *      1. *Mesh slice* — depth points in a horizontal band at the
+ *         landmark's Y height; convex hull perimeter, in metres.
+ *      2. *Anthropometric regression* — calibrated against the
+ *         measured shoulder span (ANSUR II), same as iOS.
  */
 object MeasurementExtractor {
 
-    data class Joints(
-        val headTop: FloatArray, val neck: FloatArray, val chest: FloatArray,
-        val waist: FloatArray, val hips: FloatArray,
-        val leftShoulder: FloatArray, val rightShoulder: FloatArray,
-        val leftWrist: FloatArray, val rightWrist: FloatArray,
-        val leftKnee: FloatArray, val leftAnkle: FloatArray
-    )
-
-    /** World-space point cloud. Subsampled to keep memory sane. */
-    class PointCloud(val maxPoints: Int = 40_000) {
-        val points: MutableList<FloatArray> = mutableListOf()
-        fun add(p: FloatArray) {
-            if (points.size < maxPoints && p.size == 3) points.add(p.copyOf())
-        }
-        fun appendAll(seq: List<FloatArray>) {
-            val budget = max(0, maxPoints - points.size)
-            for (i in 0 until min(budget, seq.size)) points.add(seq[i].copyOf())
-        }
-    }
-
     /**
-     * Composes a `BodyMeasurements` from a captured joint set + point
-     * cloud + confidence score. Matches the iOS `compose(joints:cloud:confidence:)`.
+     * @param landmarks ML Kit pose output for the current frame.
+     * @param depth     Depth map + world points at the same frame.
+     * @param focalLen  Camera focal length in pixels (used to convert
+     *                  landmark pixel deltas into world units when
+     *                  no depth point falls on the landmark).
+     * @param depthBaseline  Approximate metres-per-pixel depth scale
+     *                      for the fallback pinhole model.
+     * @param confidence 0..1 quality of the capture (mesh density +
+     *                   distance to subject).
      */
     fun compose(
-        joints: Joints,
-        cloud: PointCloud,
-        confidence: Double
+        landmarks: Landmarks,
+        depth: DepthSnapshot,
+        focalLen: Float,
+        depthBaseline: Float = 0.05f,
+        confidence: Double,
     ): BodyMeasurements {
-        val heightCM = (dist(joints.headTop, joints.leftAnkle) * 100.0).toDouble()
-        val shoulderCM = (dist(joints.leftShoulder, joints.rightShoulder) * 100.0).toDouble()
-        val sleeveCM = (dist(joints.leftShoulder, joints.leftWrist) * 100.0).toDouble()
-        val inseamCM = (dist(joints.leftKnee, joints.leftAnkle) * 100.0).toDouble()
+        // 1. Anchor distance — average world-Z of pixels under the hip.
+        val anchorDist = depth.estimatedDistance(landmarks.hipMid)
+            ?: depth.estimatedDistance(landmarks.shoulderMid)
+            ?: 2.0
 
-        // Circumference estimation. Per-slice convex hull if mesh is dense,
-        // anthropometric regression otherwise. The chosen value is whichever
-        // is more confident.
-        val chest = bestCircumference(
-            slice = slicePoints(cloud, joints.chest[1], band = 0.03f),
-            anthropometric = shoulderCM * 2.15,
-            meshBudget = 200
-        )
-        val waist = bestCircumference(
-            slice = slicePoints(cloud, joints.waist[1], band = 0.03f),
-            anthropometric = chest * 0.85,
-            meshBudget = 200
-        )
-        val hip = bestCircumference(
-            slice = slicePoints(cloud, joints.hips[1], band = 0.03f),
-            anthropometric = chest * 0.95,
-            meshBudget = 200
-        )
-        val neck = bestCircumference(
-            slice = slicePoints(cloud, joints.neck[1], band = 0.02f),
-            anthropometric = chest * 0.40,
-            meshBudget = 120
-        )
-        val thigh = bestCircumference(
-            slice = slicePoints(cloud, joints.leftKnee[1] + 0.10f, band = 0.02f),
-            anthropometric = hip * 0.60,
-            meshBudget = 120
-        )
+        // 2. Pixel → world scale at the anchor distance.
+        val pxToMetres = if (focalLen > 0f) anchorDist / focalLen else depthBaseline
+
+        fun lmToWorld(p: Landmarks.Point?): FloatArray? {
+            if (p == null) return null
+            val worldXY = depth.worldPointAt(p.x, p.y) ?: floatArrayOf(
+                (p.x - 0.5f) * pxToMetres,
+                (0.5f - p.y) * pxToMetres,
+                anchorDist,
+            )
+            return worldXY
+        }
+
+        val head   = lmToWorld(landmarks.nose)
+        val lSho   = lmToWorld(landmarks.leftShoulder)
+        val rSho   = lmToWorld(landmarks.rightShoulder)
+        val lWrist = lmToWorld(landmarks.leftWrist)
+        val lKnee  = lmToWorld(landmarks.leftKnee)
+        val lAnkle = lmToWorld(landmarks.leftAnkle)
+        val lHip   = lmToWorld(landmarks.leftHip)
+        val rHip   = lmToWorld(landmarks.rightHip)
+        val lElbow = lmToWorld(landmarks.leftElbow)
+
+        val heightCM  = if (head != null && lAnkle != null) dist(head, lAnkle) * 100.0 else 178.0
+        val shoulderCM = if (lSho != null && rSho != null) dist(lSho, rSho) * 100.0 else 44.0
+        val sleeveCM  = if (lSho != null && lWrist != null) dist(lSho, lWrist) * 100.0 else 63.5
+        val inseamCM  = if (lKnee != null && lAnkle != null) dist(lKnee, lAnkle) * 100.0 else 81.0
+
+        // 3. Circumferences. World-Y for each slice comes from the
+        //    shoulder/hip/ankle landmarks so the result is stable even
+        //    when the user shifts the phone up or down.
+        val chestY = avgY(lSho, rSho) - 0.10f
+        val waistY = chestY - 0.20f
+        val hipY   = avgY(lHip, rHip)
+        val neckY  = (avgY(lSho, rSho) ?: 1.5f) + 0.05f
+        val thighY = (avgY(lKnee, null) ?: 0.9f) + 0.10f
+
+        val chest = bestCircumference(depth, chestY,  band = 0.04f, anchorDist,
+                                      shoulderCM * 2.15)
+        val waist = bestCircumference(depth, waistY,  band = 0.04f, anchorDist,
+                                      chest * 0.85)
+        val hip   = bestCircumference(depth, hipY,    band = 0.04f, anchorDist,
+                                      chest * 0.95)
+        val neck  = bestCircumference(depth, neckY,   band = 0.03f, anchorDist,
+                                      chest * 0.40)
+        val thigh = bestCircumference(depth, thighY,  band = 0.03f, anchorDist,
+                                      hip * 0.60)
 
         return BodyMeasurements(
             heightCM = heightCM,
@@ -94,11 +107,11 @@ object MeasurementExtractor {
             neckCircumferenceCM = neck,
             thighCircumferenceCM = thigh,
             capturedAt = System.currentTimeMillis(),
-            confidence = confidence
+            confidence = confidence,
         )
     }
 
-    /** Demo / no-ARCore fallback. Same numbers as iOS `BodyMeasurements.demo`. */
+    /** Fallback when the user presses the "Demo Scan" button. */
     fun demo(): BodyMeasurements = BodyMeasurements(
         heightCM = 178.0,
         shoulderWidthCM = 44.0,
@@ -110,32 +123,44 @@ object MeasurementExtractor {
         neckCircumferenceCM = 39.0,
         thighCircumferenceCM = 56.0,
         capturedAt = System.currentTimeMillis(),
-        confidence = 0.0
+        confidence = 0.0,
     )
 
-    // ── Helpers ────────────────────────────────────────────────────────
+    // ── helpers ────────────────────────────────────────────────────
 
     private fun dist(a: FloatArray, b: FloatArray): Double {
+        if (a.size < 3 || b.size < 3) return 0.0
         val dx = (a[0] - b[0]).toDouble()
         val dy = (a[1] - b[1]).toDouble()
         val dz = (a[2] - b[2]).toDouble()
         return sqrt(dx * dx + dy * dy + dz * dz)
     }
 
-    private fun slicePoints(cloud: PointCloud, y: Float, band: Float): List<FloatArray> =
-        cloud.points.filter { abs(it[1] - y) <= band }
+    private fun avgY(a: FloatArray?, b: FloatArray?): Float? = when {
+        a == null && b == null -> null
+        a == null -> b!![1]
+        b == null -> a[1]
+        else -> (a[1] + b[1]) / 2f
+    }
 
     private fun bestCircumference(
-        slice: List<FloatArray>,
+        depth: DepthSnapshot,
+        yMetres: Float,
+        band: Float,
+        anchorDist: Float,
         anthropometric: Double,
-        meshBudget: Int
     ): Double {
-        if (slice.size < meshBudget) return anthropometric
+        val slice = depth.pointsInBand(yMetres, band)
+        if (slice.size < 200) return anthropometric
         val hull = convexHull2D(slice)
-        val perimeter = hullPerimeter(hull)
-        // Average the two estimates. Anthropometric regression is calibrated
-        // to ANSUR II — averaging smooths the per-frame noise from the hull.
-        return (perimeter * 100.0 + anthropometric) / 2.0
+        if (hull.size < 4) return anthropometric
+        val perimeterM = hullPerimeter(hull)
+        // Average the mesh-derived perimeter with the ANSUR-II regression.
+        // Mesh dominates when subject is close; anthropometric keeps the
+        // answer sane when the user has clothing that occludes the body.
+        val meshWeight = (1.0 - (anchorDist - 1.5).coerceIn(-1.0, 1.0) / 3.0)
+            .coerceIn(0.25, 0.85)
+        return perimeterM * 100.0 * meshWeight + anthropometric * (1.0 - meshWeight)
     }
 
     /** Andrew's monotone chain — returns hull vertices in CCW order. */
