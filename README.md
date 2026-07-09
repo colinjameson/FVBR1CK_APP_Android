@@ -1,0 +1,51 @@
+# Atelier · Fabric Designer — Android (Kotlin + Compose)
+
+A native Android implementation of the FVBR1CK fashion-app concept that
+mirrors the iOS demo: body scan, 3D outfit designer, wardrobe, photos,
+multi-tender checkout.
+
+**Stack**
+- Kotlin 1.9 + Jetpack Compose
+- ARCore + SceneView for 3D avatar + materials (Filament-style PBR)
+- CameraX for capture, no-LiDAR fallback
+- Room for wardrobe / saved-looks persistence
+- DataStore for preferences
+- Kotlin Serialization for fixtures
+- Min SDK 26, target SDK 34
+
+**Run**
+```sh
+./gradlew :app:installDebug
+adb shell am start -n io.xtinct.fvbr1ck/.MainActivity
+```
+
+**Module map**
+
+| Package | Purpose |
+|---|---|
+| `models/` | Pure value types — `FabricType`, `Garment`, `Outfit`, `BodyMeasurements`, `Catalog` |
+| `outfitengine/` | `ColorHarmony` (HSL), `FabricVibes` (vibe groups), `OutfitScorer` (5★), `OutfitEngine` (tournament) |
+| `designsystem/` | Theme tokens, monospaced HUD font, `StatusPill`, `HUDButton`, `GridBackground` |
+| `scan/` | `BodyScanState`, `MeasurementExtractor` (ANSUR II regression + convex-hull mesh slice), `BodyScanCoordinator`, `ScanIntroScreen`, `BodyScanScreen` |
+| `designer/` | Procedural `AvatarMesh`, `AvatarScene`, `FabricMaterial` (PBR), `AvatarPose`, `DesignerScreen` |
+| `wardrobe/` | Room DB, `WardrobeStore`, `WardrobeScreen` |
+| `photos/` | PhotoPicker (ActivityResultContracts) + capture via CameraX |
+| `checkout/` | Multi-tender picker, 110% restocking notice, order summary |
+
+**Notes**
+- The 3D viewport uses **SceneView** (Compose-native wrapper around
+  Sceneform/Filament). On ARCore-capable devices you can opt into the
+  AR path; the rest of the app is fully usable without AR.
+- Without LiDAR/depth, `BodyScanCoordinator` returns an
+  anthropometric-only `BodyMeasurements` (ANSUR II regressions) marked
+  with a low confidence score; the UI gates ordering behind confidence.
+- The data layer is intentionally thin — no network calls. Order
+  submissions write a JSON file under the app's private dir that a
+  future backend can ingest.
+
+**File count**
+```
+~25 Kotlin sources
+1 AndroidManifest, 1 themes.xml, 1 colors.xml, 1 strings.xml, 1 file_paths.xml
+2 Gradle build files (project + app), 1 settings, 1 properties
+```
