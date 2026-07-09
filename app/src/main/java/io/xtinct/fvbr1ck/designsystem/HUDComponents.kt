@@ -7,31 +7,31 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.TextButton
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 
 /**
  * HUD primitives. Mirrors `HUDComponents.swift`.
  *
  * Status pill — small rounded rectangle with icon + monospace text.
- * HUD button — primary / ghost style.
+ * HUD button — primary / secondary / ghost style.
  * Corner brackets — decorative L-brackets for framing panels.
  */
 
@@ -70,12 +70,13 @@ fun StatusPill(
 
 /* ── HUD Button ────────────────────────────────────────────────────── */
 
-enum class HUDButtonStyle { Primary, Ghost }
+enum class HUDButtonStyle { Primary, Secondary, Ghost }
+typealias HUDStyle = HUDButtonStyle
 
 @Composable
 fun HUDButton(
     label: String,
-    icon: String? = null,
+    icon: ImageVector? = null,
     style: HUDButtonStyle = HUDButtonStyle.Primary,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
@@ -84,12 +85,18 @@ fun HUDButton(
         HUDButtonStyle.Primary -> Brush.horizontalGradient(
             listOf(Theme.violet, Theme.violetDeep)
         )
+        HUDButtonStyle.Secondary -> Brush.horizontalGradient(
+            listOf(Theme.carbon, Theme.graphite)
+        )
         HUDButtonStyle.Ghost -> Brush.horizontalGradient(
             listOf(Color.Transparent, Color.Transparent)
         )
     }
-    val borderColor = if (style == HUDButtonStyle.Primary) Theme.violetGlow
-                      else Theme.bone.copy(alpha = 0.4f)
+    val borderColor = when (style) {
+        HUDButtonStyle.Primary -> Theme.violetGlow
+        HUDButtonStyle.Secondary -> Theme.bone.copy(alpha = 0.5f)
+        HUDButtonStyle.Ghost -> Theme.bone.copy(alpha = 0.4f)
+    }
 
     Button(
         onClick = onClick,
@@ -103,6 +110,15 @@ fun HUDButton(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Theme.bone,
+                    modifier = Modifier.size(14.dp)
+                )
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.size(6.dp))
+            }
             Text(label.uppercase(), style = HUDFont.label)
         }
     }
@@ -123,16 +139,12 @@ fun CornerBrackets(
                 val s = size
                 val l = length
                 val t = thickness
-                // top-left
                 drawLine(color, Offset(0f, 0f), Offset(l, 0f), t)
                 drawLine(color, Offset(0f, 0f), Offset(0f, l), t)
-                // top-right
                 drawLine(color, Offset(s.width, 0f), Offset(s.width - l, 0f), t)
                 drawLine(color, Offset(s.width, 0f), Offset(s.width, l), t)
-                // bottom-left
                 drawLine(color, Offset(0f, s.height), Offset(l, s.height), t)
                 drawLine(color, Offset(0f, s.height), Offset(0f, s.height - l), t)
-                // bottom-right
                 drawLine(color, Offset(s.width, s.height), Offset(s.width - l, s.height), t)
                 drawLine(color, Offset(s.width, s.height), Offset(s.width, s.height - l), t)
             }

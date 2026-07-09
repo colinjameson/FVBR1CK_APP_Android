@@ -14,14 +14,24 @@ import io.xtinct.fvbr1ck.models.SavedLook
 import io.xtinct.fvbr1ck.outfitengine.OutfitEngine
 import io.xtinct.fvbr1ck.outfitengine.OutfitScorer
 import io.xtinct.fvbr1ck.wardrobe.WardrobeStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import java.util.Date
+import java.util.UUID
 
 /**
  * Single source of truth for the Android app — mirrors the iOS `AppState`.
  * State is held in plain Compose state holders (not `ViewModel`) so this
  * file stays a 1:1 port and is easy to read alongside the Swift code.
+ *
+ * `scope` is a host-supplied lifecycle scope (typically a
+ * `rememberCoroutineScope` in the root composable). It's used to bridge
+ * suspend storage calls into fire-and-forget Compose callbacks.
  */
-class AppState(wardrobeStore: WardrobeStore) {
-    val wardrobe: WardrobeStore = wardrobeStore
+class AppState(
+    val wardrobe: WardrobeStore,
+    private val scope: CoroutineScope
+) {
     var measurements by mutableStateOf<BodyMeasurements?>(null)
         private set
     var currentOutfit by mutableStateOf(Outfit())
@@ -42,13 +52,13 @@ class AppState(wardrobeStore: WardrobeStore) {
     }
 
     fun applyFabric(fabric: FabricType, colorHex: String, to category: GarmentCategory) {
-        val existing = currentOutfit.item(category) ?: return
+        val existing = currentOutfit.itemIn(category) ?: return
         val next = existing.copy(fabricType = fabric, colorHex = colorHex)
         currentOutfit = OutfitEngine.apply(next, to = currentOutfit)
     }
 
     fun surpriseMe() {
-        val pool = if (wardrobe.garments.isEmpty()) Catalog.default else wardrobe.garments
+        val pool = if (wardrobe.garments.value.isEmpty()) Catalog.default else wardrobe.garments.value
         val next = OutfitEngine.generate(
             wardrobe = pool,
             history = history.toList(),
@@ -56,6 +66,7 @@ class AppState(wardrobeStore: WardrobeStore) {
             dislikes = dislikes.toList()
         )
         currentOutfit = next
+        history.add(next.items.map { it.id })
     }
 
     fun like(outfit: Outfit) {
@@ -67,7 +78,43 @@ class AppState(wardrobeStore: WardrobeStore) {
     }
 
     fun saveLook(name: String) {
-        wardrobe.saveLook(SavedLook(name = name, outfit = currentOutfit))
+        if (currentOutfit.items.isEmpty()) return
+        scope.launch {
+            wardrobe.saveLook(SavedLook(name = name, outfit = currentOutfit))
+        }
+    }
+
+    fun addGarment(
+        name: String,
+        category: GarmentCategory,
+        fabric: FabricType,
+        colorHex: String,
+        colorName: String,
+        size: String? = null,
+        tags: List<String> = emptyList()
+    ) {
+        val now = Date()
+        val g = Garment(
+            id = UUID.randomUUID().toString(),
+            name = name,
+            category = category,
+            fabricType = fabric,
+            colorHex = colorHex,
+            colorName = colorName,
+            size = size,
+            tags = tags,
+            createdAt = now,
+            updatedAt = now
+        )
+        scope.launch { wardrobe.add(g) }
+    }
+
+    fun deleteGarment(id: String) {
+        scope.launch { wardrobe.remove(id) }
+    }
+
+    fun deleteLook(id: String) {
+        scope.launch { wardrobe.deleteLook(id) }
     }
 }
 

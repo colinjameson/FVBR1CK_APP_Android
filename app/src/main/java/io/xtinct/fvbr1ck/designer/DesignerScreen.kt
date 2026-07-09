@@ -8,6 +8,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,11 +37,14 @@ fun DesignerScreen(
     avatarScene: AvatarScene,
     onSurpriseMe: () -> Unit,
     onLike: () -> Unit,
-    onDislike: () -> Unit
+    onDislike: () -> Unit,
+    onOpenWardrobe: () -> Unit = {},
+    onSaveLook: (String) -> Unit = {}
 ) {
     var pose by remember { mutableStateOf(AvatarPose.STANDING) }
     var activeCategory by remember { mutableStateOf(GarmentCategory.TOP) }
     var showFabricSheet by remember { mutableStateOf(false) }
+    var showSaveDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.currentOutfit) { avatarScene.update(state.currentOutfit) }
     LaunchedEffect(pose) { avatarScene.setPose(pose) }
@@ -93,6 +98,20 @@ fun DesignerScreen(
                     Icon(Icons.Filled.ThumbDown, contentDescription = "Dislike", tint = Theme.danger)
                 }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                HUDButton(
+                    label = "SAVE LOOK",
+                    icon = Icons.Filled.Bookmark,
+                    style = HUDStyle.Secondary,
+                    onClick = { showSaveDialog = true }
+                )
+                HUDButton(
+                    label = "WARDROBE",
+                    icon = Icons.Filled.Checkroom,
+                    style = HUDStyle.Secondary,
+                    onClick = onOpenWardrobe
+                )
+            }
             GarmentRail(
                 activeCategory = activeCategory,
                 onCategory = { activeCategory = it },
@@ -103,6 +122,16 @@ fun DesignerScreen(
                 }
             )
         }
+    }
+
+    if (showSaveDialog) {
+        SaveLookDialog(
+            onDismiss = { showSaveDialog = false },
+            onConfirm = { name ->
+                onSaveLook(name)
+                showSaveDialog = false
+            }
+        )
     }
 
     if (showFabricSheet) {
@@ -271,6 +300,37 @@ private fun FabricSheet(
                     }
                 }
             }
+        }
+    )
+}
+
+@Composable
+private fun SaveLookDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    val suggested = "Look ${java.text.SimpleDateFormat("MMM d HH:mm", java.util.Locale.US).format(java.util.Date())}"
+    var name by remember { mutableStateOf(suggested) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                val n = name.ifBlank { suggested }
+                onConfirm(n)
+            }) { Text("SAVE", color = Theme.violetGlow) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("CANCEL", color = Theme.bone) }
+        },
+        title = { Text("SAVE LOOK", color = Theme.bone) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Name", color = Theme.bone.copy(alpha = 0.6f)) },
+                singleLine = true
+            )
         }
     )
 }
