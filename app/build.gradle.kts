@@ -35,7 +35,9 @@ android {
         }
         debug {
             ndk {
-                abiFilters += listOf("arm64-v8a")
+                // x86_64 only for emulator testing — the real-phone release
+                // build still uses arm64. Cuts debug APK from 100 MB to ~25 MB.
+                abiFilters += listOf("x86_64")
             }
         }
     }
@@ -127,13 +129,11 @@ dependencies {
     // in the runtime classpath. Models download lazily on first use.
     implementation("com.google.mlkit:pose-detection-accurate:18.0.0-beta5")
 
-    // Filament for the 3D avatar + PBR fabrics. The full engine is
-    // gated behind `compileOnly` so its 19 MB of JNI libs are not
-    // bundled into the debug APK — `filament-android` only ships its
-    // AAR when something actually needs to render. AvatarScene and
-    // AvatarMesh currently no-op on the engine; we add a runtime
-    // engine init + .glb loader once the avatar model is ready.
-    compileOnly("com.google.android.filament:filament-android:1.51.6")
+    // Filament rendering was planned for the 3D avatar but is deferred
+    // — none of the source files import Filament yet, and the 19 MB of
+    // native libs balloon the APK without a visible feature. Re-add
+    // `implementation("com.google.android.filament:filament-android:1.51.6")`
+    // when the avatar model lands.
 
     // Kotlinx serialization for shared data export
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")

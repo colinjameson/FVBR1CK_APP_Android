@@ -135,18 +135,17 @@ private fun Actions(
             style = io.xtinct.fvbr1ck.designsystem.HUDStyle.Secondary,
             onClick = onInstallArCore
         )
-        if (supportsBodyTracking) {
-            HUDButton(
-                label = "Begin Scan",
-                icon = Icons.Filled.ViewInAr,
-                style = io.xtinct.fvbr1ck.designsystem.HUDStyle.Primary,
-                onClick = onBeginScan
-            )
-        } else {
+        HUDButton(
+            label = if (supportsBodyTracking) "Begin Scan" else "Try Scan (emulator → demo)",
+            icon = Icons.Filled.ViewInAr,
+            style = io.xtinct.fvbr1ck.designsystem.HUDStyle.Primary,
+            onClick = onBeginScan
+        )
+        if (!supportsBodyTracking) {
             androidx.compose.material3.Text(
-                text = "ARCore body tracking isn't available on this device.",
-                color = Theme.danger,
-                fontSize = 13.sp
+                text = "No ARCore on this device — fall back to demo.",
+                color = Theme.bone.copy(alpha = 0.6f),
+                fontSize = 11.sp
             )
         }
         HUDButton(

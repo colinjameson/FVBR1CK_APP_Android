@@ -64,7 +64,13 @@ private fun App() {
                 Destination.INTRO -> ScanIntroScreen(
                     supportsBodyTracking = true,
                     supportsLiDAR = false,
-                    onBeginScan = { dest = Destination.DESIGNER },
+                    onBeginScan = {
+                        // No real ARCore session — the emulator can't
+                        // host a depth capture. Fall straight through
+                        // to the designer with demo dimensions.
+                        app.setMeasurementsIfAbsent(BodyMeasurements.DEMO)
+                        dest = Destination.DESIGNER
+                    },
                     onUseDemo = {
                         app.setMeasurementsIfAbsent(BodyMeasurements.DEMO)
                         dest = Destination.DESIGNER

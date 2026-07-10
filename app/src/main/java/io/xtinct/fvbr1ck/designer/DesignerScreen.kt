@@ -174,38 +174,15 @@ private fun PoseChips(pose: AvatarPose, onPose: (AvatarPose) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         AvatarPose.values().forEach { p ->
             val selected = p == pose
-            Box(
+            androidx.compose.material3.TextButton(
+                onClick = { onPose(p) },
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                 modifier = Modifier
-                    .background(if (selected) Theme.bone else Theme.carbon)
-                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                    .background(if (selected) Theme.bone else Theme.carbon, shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
             ) {
                 Text(
                     text = p.displayName.uppercase(),
                     color = if (selected) Theme.onyx else Theme.bone,
-                    fontSize = 11.sp
-                )
-            }
-            // Make tappable
-            Spacer(modifier = Modifier.size(0.dp))
-            // Overlay clickable box
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier
-                    .size(0.dp)
-                    .background(androidx.compose.ui.graphics.Color.Transparent)
-            )
-        }
-    }
-    // Clickable wrapper
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier
-    ) {
-        AvatarPose.values().forEach { p ->
-            val selected = p == pose
-            androidx.compose.material3.TextButton(onClick = { onPose(p) }) {
-                Text(
-                    text = p.displayName.uppercase(),
-                    color = if (selected) Theme.violetGlow else Theme.bone,
                     fontSize = 11.sp
                 )
             }
