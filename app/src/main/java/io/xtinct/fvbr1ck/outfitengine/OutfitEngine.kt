@@ -22,13 +22,13 @@ object OutfitEngine {
     private const val HISTORY_THRESHOLD = 0.50
     private const val BIAS_STRENGTH = 0.70
 
-    fun apply(item: Garment, to outfit: Outfit): Outfit {
-        val items = outfit.items.filter { it.category != item.category } + item
+    fun apply(item: Garment, target: Outfit): Outfit {
+        val items = target.items.filter { it.category != item.category } + item
         return Outfit(items)
     }
 
-    fun remove(category: GarmentCategory, from outfit: Outfit): Outfit =
-        Outfit(outfit.items.filter { it.category != category })
+    fun remove(category: GarmentCategory, source: Outfit): Outfit =
+        Outfit(source.items.filter { it.category != category })
 
     private fun overlapRatio(a: List<String>, b: List<String>): Double {
         if (a.isEmpty() || b.isEmpty()) return 0.0

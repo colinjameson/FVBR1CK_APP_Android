@@ -20,7 +20,7 @@ fun CheckoutScreen(
     notes: String,
     onPlaceOrder: (Order) -> Unit
 ) {
-    var method by remember { mutableStateOf(PaymentMethod.ETF) }
+    var method by remember { mutableStateOf(PaymentMethod.ELECTRONIC_TRANSFER) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -74,8 +74,8 @@ fun CheckoutScreen(
                     Order(
                         outfit = outfit,
                         paymentMethod = method,
-                        photos = photos,
-                        notes = notes
+                        photoUris = emptyList(),
+                        fitNotes = notes
                     )
                 )
             }

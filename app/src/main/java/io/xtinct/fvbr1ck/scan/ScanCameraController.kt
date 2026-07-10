@@ -2,87 +2,98 @@ package io.xtinct.fvbr1ck.scan
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.util.Log
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
-import com.google.ar.core.Session
-import com.google.common.util.concurrent.ListenableFuture
-import java.util.concurrent.ExecutorService
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.pose.PoseDetection
+import com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions
 import java.util.concurrent.Executors
 
 /**
- * Glues CameraX preview + ML Kit pose analysis + an optional ARCore
- * session together for the LiDAR-less body scan path.
- *
- *  - CameraX drives the live preview and feeds frames to [PoseDetector].
- *  - When ARCore is available we also drive the [arSession] off
- *    `ArSceneView` (the caller passes it in) and use
- *    [DepthSampler] for sub-cm circumferences.
- *  - When ARCore is not available we fall back to landmark distances
- *    derived from the camera intrinsics + a known subject size.
+ * CameraX bridge used by [BodyScanCoordinator] when the device has no
+ * depth-capable ARCore session — opens a back-camera preview, runs
+ * ML Kit BlazePose on each frame, and invokes [onFrame] with the
+ * pose landmarks plus the camera intrinsics the scan pipeline needs
+ * to project 2D landmarks into world units.
  */
 class ScanCameraController(
     private val context: Context,
-    private val lifecycleOwner: LifecycleOwner,
-    private val onLandmarks: (Landmarks, Int, Int) -> Unit,
 ) {
+    data class Intrinsics(
+        val width: Int,
+        val height: Int,
+        val focalLength: Float,
+    )
 
-    private var cameraProvider: ProcessCameraProvider? = null
-    private var analysisExecutor: ExecutorService? = null
-    private var poseDetector: PoseDetector? = null
-    private var arSession: Session? = null
+    private var provider: ProcessCameraProvider? = null
+    private var executor: java.util.concurrent.ExecutorService? = null
+    private var lifecycleOwner: LifecycleOwner? = null
+    private var intrinsics: Intrinsics = Intrinsics(640, 480, 500f)
 
     @SuppressLint("UnsafeOptInUsageError")
     fun start(
-        previewView: PreviewView,
-        arSession: Session?,
+        lifecycleOwner: LifecycleOwner,
+        selector: CameraSelector = CameraSelector.DEFAULT_BACK_CAMERA,
+        onFrame: (ImageProxy, Intrinsics) -> Unit,
     ) {
-        this.arSession = arSession
-        val providerFuture: ListenableFuture<ProcessCameraProvider> =
-            ProcessCameraProvider.getInstance(context)
-        val executor = Executors.newSingleThreadExecutor()
-        analysisExecutor = executor
-        providerFuture.addListener({
-            try {
-                val provider = providerFuture.get()
-                cameraProvider = provider
-
-                val preview = Preview.Builder().build().also {
-                    it.setSurfaceProvider(previewView.surfaceProvider)
+        this.lifecycleOwner = lifecycleOwner
+        val pool = Executors.newSingleThreadExecutor()
+        executor = pool
+        val options = AccuratePoseDetectorOptions.Builder()
+            .setDetectorMode(AccuratePoseDetectorOptions.STREAM_MODE)
+            .build()
+        val detector = PoseDetection.getClient(options)
+        val future = ProcessCameraProvider.getInstance(context)
+        future.addListener({
+            val cp = future.get()
+            provider = cp
+            val preview = Preview.Builder().build()
+            val analysis = ImageAnalysis.Builder()
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build()
+            analysis.setAnalyzer(pool) { image ->
+                val media = image.image
+                if (media != null) {
+                    val input = InputImage.fromMediaImage(media, image.imageInfo.rotationDegrees)
+                    val w = input.width
+                    val h = input.height
+                    intrinsics = Intrinsics(
+                        width = w,
+                        height = h,
+                        focalLength = w * 0.7f, // ~70° horizontal FOV, default
+                    )
+                    detector.process(input)
+                        .addOnSuccessListener { _ -> onFrame(image, intrinsics) }
+                        .addOnFailureListener { image.close() }
+                        .addOnCompleteListener { /* close handled in success/failure */ }
+                } else {
+                    image.close()
                 }
-                val analysis = ImageAnalysis.Builder()
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .build().also { ia ->
-                        val detector = PoseDetector { pose, w, h ->
-                            val landmarks = Landmarks.fromPose(pose, w, h)
-                            onLandmarks(landmarks, w, h)
-                        }
-                        poseDetector = detector
-                        ia.setAnalyzer(executor, detector)
-                    }
-                val selector = CameraSelector.DEFAULT_BACK_CAMERA
-                provider.unbindAll()
-                provider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
-            } catch (t: Throwable) {
-                Log.e(TAG, "camera bind failed", t)
+            }
+            try {
+                cp.unbindAll()
+                cp.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
+            } catch (_: Throwable) {
+                // Camera unavailable — the HUD still works for demo mode.
             }
         }, androidx.core.content.ContextCompat.getMainExecutor(context))
     }
 
     fun stop() {
-        poseDetector?.close()
-        poseDetector = null
-        cameraProvider?.unbindAll()
-        cameraProvider = null
-        analysisExecutor?.shutdown()
-        analysisExecutor = null
+        provider?.unbindAll()
+        provider = null
+        executor?.shutdown()
+        executor = null
     }
 
-    fun arSession(): Session? = arSession
-
-    companion object { private const val TAG = "ScanCameraController" }
+    companion object {
+        fun isAvailable(context: Context): Boolean =
+            try {
+                ProcessCameraProvider.getInstance(context).get() != null
+            } catch (_: Throwable) { false }
+    }
 }

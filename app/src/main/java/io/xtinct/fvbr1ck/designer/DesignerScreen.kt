@@ -41,7 +41,7 @@ fun DesignerScreen(
     onOpenWardrobe: () -> Unit = {},
     onSaveLook: (String) -> Unit = {}
 ) {
-    var pose by remember { mutableStateOf(AvatarPose.STANDING) }
+    var pose by remember { mutableStateOf(AvatarPose.Standing) }
     var activeCategory by remember { mutableStateOf(GarmentCategory.TOP) }
     var showFabricSheet by remember { mutableStateOf(false) }
     var showSaveDialog by remember { mutableStateOf(false) }
@@ -116,7 +116,7 @@ fun DesignerScreen(
                 activeCategory = activeCategory,
                 onCategory = { activeCategory = it },
                 onPick = { item ->
-                    val current = state.currentOutfit.item(activeCategory)
+                    val current = state.currentOutfit.itemIn(activeCategory)
                     if (current?.id == item.id) state.removeItem(activeCategory)
                     else state.applyItem(item)
                 }

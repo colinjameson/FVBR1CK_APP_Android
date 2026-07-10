@@ -1,6 +1,5 @@
 package io.xtinct.fvbr1ck.designer
 
-import com.google.android.filament.Engine
 import io.xtinct.fvbr1ck.models.FabricType
 import io.xtinct.fvbr1ck.models.GarmentCategory
 import io.xtinct.fvbr1ck.models.Outfit
@@ -13,10 +12,9 @@ import io.xtinct.fvbr1ck.models.Outfit
  * Mirrors iOS `AvatarScene.swift`.
  */
 class AvatarScene(
-    engine: Engine,
     measurements: io.xtinct.fvbr1ck.models.BodyMeasurements? = null
 ) {
-    val avatar: AvatarMesh = AvatarMesh(engine, measurements ?: io.xtinct.fvbr1ck.models.BodyMeasurements.DEMO)
+    val avatar: AvatarMesh = AvatarMesh(measurements ?: io.xtinct.fvbr1ck.models.BodyMeasurements.DEMO)
     private val overlays: MutableMap<GarmentCategory, Int> = mutableMapOf()
     private var currentOutfit = Outfit()
 
@@ -24,10 +22,10 @@ class AvatarScene(
         currentOutfit = outfit
         for (cat in GarmentCategory.values()) {
             val entity = overlays[cat] ?: continue
-            val item = outfit.item(cat)
+            val item = outfit.itemIn(cat)
             if (item != null) {
                 // apply Material to entity via RenderableManager
-                val material = FabricMaterial.make(engine, item.fabricType, item.colorHex)
+                val material = FabricMaterial.make(null, item.fabricType, item.colorHex)
                 // engine.renderableManager.setMaterialInstanceAt(entity, 0, material)
             }
         }

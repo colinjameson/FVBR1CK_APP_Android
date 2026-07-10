@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.xtinct.fvbr1ck.designsystem.Theme
+import io.xtinct.fvbr1ck.designer.AvatarScene
 import io.xtinct.fvbr1ck.designer.DesignerScreen
 import io.xtinct.fvbr1ck.models.BodyMeasurements
 import io.xtinct.fvbr1ck.scan.ScanIntroScreen
@@ -50,7 +51,7 @@ private fun App() {
                     supportsLiDAR = false,
                     onBeginScan = { dest = Destination.DESIGNER },
                     onUseDemo = {
-                        app.setMeasurements(BodyMeasurements.DEMO)
+                        app.setMeasurementsIfAbsent(BodyMeasurements.DEMO)
                         dest = Destination.DESIGNER
                     }
                 )

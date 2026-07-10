@@ -1,22 +1,22 @@
 package io.xtinct.fvbr1ck.designsystem
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
  * Status pill — small rounded rectangle with icon + monospace text.
  * HUD button — primary / secondary / ghost style.
  * Corner brackets — decorative L-brackets for framing panels.
+ * Grid background — faint line grid for scan / designer screens.
  */
 
 /* ── Status Pill ───────────────────────────────────────────────────── */
@@ -117,7 +118,7 @@ fun HUDButton(
                     tint = Theme.bone,
                     modifier = Modifier.size(14.dp)
                 )
-                androidx.compose.foundation.layout.Spacer(modifier = Modifier.size(6.dp))
+                Spacer(modifier = Modifier.size(6.dp))
             }
             Text(label.uppercase(), style = HUDFont.label)
         }
@@ -159,20 +160,18 @@ fun GridBackground(
     color: Color = Theme.violet.copy(alpha = 0.10f),
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .drawBehind {
-                val s = size
-                var x = 0f
-                while (x < s.width) {
-                    drawLine(color, Offset(x, 0f), Offset(x, s.height), 0.5f)
-                    x += spacing
-                }
-                var y = 0f
-                while (y < s.height) {
-                    drawLine(color, Offset(0f, y), Offset(s.width, y), 0.5f)
-                    y += spacing
-                }
-            }
-    )
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val s = spacing.dp.toPx()
+        var x = 0f
+        while (x < size.width) {
+            drawLine(color, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+            x += s
+        }
+        var y = 0f
+        while (y < size.height) {
+            drawLine(color, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+            y += s
+        }
+    }
 }
+

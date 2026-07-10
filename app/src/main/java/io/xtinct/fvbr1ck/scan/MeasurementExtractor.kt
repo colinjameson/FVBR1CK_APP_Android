@@ -1,6 +1,7 @@
 package io.xtinct.fvbr1ck.scan
 
 import io.xtinct.fvbr1ck.models.BodyMeasurements
+import java.util.Date
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -49,14 +50,15 @@ object MeasurementExtractor {
             ?: 2.0
 
         // 2. Pixel → world scale at the anchor distance.
-        val pxToMetres = if (focalLen > 0f) anchorDist / focalLen else depthBaseline
+        val anchorDistF = anchorDist.toFloat()
+        val pxToMetres = if (focalLen > 0f) anchorDistF / focalLen else depthBaseline
 
         fun lmToWorld(p: Landmarks.Point?): FloatArray? {
             if (p == null) return null
             val worldXY = depth.worldPointAt(p.x, p.y) ?: floatArrayOf(
                 (p.x - 0.5f) * pxToMetres,
                 (0.5f - p.y) * pxToMetres,
-                anchorDist,
+                anchorDistF,
             )
             return worldXY
         }
@@ -79,21 +81,21 @@ object MeasurementExtractor {
         // 3. Circumferences. World-Y for each slice comes from the
         //    shoulder/hip/ankle landmarks so the result is stable even
         //    when the user shifts the phone up or down.
-        val chestY = avgY(lSho, rSho) - 0.10f
+        val chestY = (avgY(lSho, rSho) ?: 1.20f) - 0.10f
         val waistY = chestY - 0.20f
-        val hipY   = avgY(lHip, rHip)
+        val hipY   = avgY(lHip, rHip) ?: 0.95f
         val neckY  = (avgY(lSho, rSho) ?: 1.5f) + 0.05f
         val thighY = (avgY(lKnee, null) ?: 0.9f) + 0.10f
 
-        val chest = bestCircumference(depth, chestY,  band = 0.04f, anchorDist,
+        val chest = bestCircumference(depth, chestY,  band = 0.04f, anchorDistF,
                                       shoulderCM * 2.15)
-        val waist = bestCircumference(depth, waistY,  band = 0.04f, anchorDist,
+        val waist = bestCircumference(depth, waistY,  band = 0.04f, anchorDistF,
                                       chest * 0.85)
-        val hip   = bestCircumference(depth, hipY,    band = 0.04f, anchorDist,
+        val hip   = bestCircumference(depth, hipY,    band = 0.04f, anchorDistF,
                                       chest * 0.95)
-        val neck  = bestCircumference(depth, neckY,   band = 0.03f, anchorDist,
+        val neck  = bestCircumference(depth, neckY,   band = 0.03f, anchorDistF,
                                       chest * 0.40)
-        val thigh = bestCircumference(depth, thighY,  band = 0.03f, anchorDist,
+        val thigh = bestCircumference(depth, thighY,  band = 0.03f, anchorDistF,
                                       hip * 0.60)
 
         return BodyMeasurements(
@@ -106,7 +108,7 @@ object MeasurementExtractor {
             inseamCM = inseamCM,
             neckCircumferenceCM = neck,
             thighCircumferenceCM = thigh,
-            capturedAt = System.currentTimeMillis(),
+            capturedAt = Date(),
             confidence = confidence,
         )
     }
@@ -122,7 +124,7 @@ object MeasurementExtractor {
         inseamCM = 81.0,
         neckCircumferenceCM = 39.0,
         thighCircumferenceCM = 56.0,
-        capturedAt = System.currentTimeMillis(),
+        capturedAt = Date(),
         confidence = 0.0,
     )
 

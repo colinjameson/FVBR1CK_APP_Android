@@ -12,7 +12,7 @@ import kotlin.math.abs
  * pick the one that fits:
  *   - [points]   — full 3D world points, used for horizontal-slice
  *                  circumferences.
- *   - [lookup]   — a 2D image map of metres-per-pixel depth, used to
+ *   - [depthMap] — a 2D image map of metres-per-pixel depth, used to
  *                  resolve the world coordinate of a landmark.
  */
 class DepthSnapshot(
@@ -22,27 +22,29 @@ class DepthSnapshot(
     private val depthMap: FloatArray?,  // row-major, in metres
     private val rowStride: Int,
 ) {
+    /** Number of world points currently held. Used to score mesh quality. */
+    val pointCount: Int get() = points.size
+
     fun isUsable(): Boolean = points.isNotEmpty() || (depthMap != null)
 
     /** Returns world points whose Y is within `band` metres of [yMeters]. */
-    fun pointsInBand(yMeters: Float, band: Float): List<FloatArray> =
+    fun pointsInBand(yMeters: Float, band: Float): List<FloatArray> {
         if (points.isNotEmpty()) {
-            points.filter { abs(it[1] - yMeters) <= band }
-        } else {
-            // Fall back to synthesised points from the 2D depth map.
-            val out = ArrayList<FloatArray>(1024)
-            val stride = rowStride
-            for (y in 0 until height step 4) {
-                for (x in 0 until width step 4) {
-                    val d = depthMap!![y * stride + x]
-                    if (d <= 0f || !d.isFinite()) continue
-                    val wx = (x - width / 2f) * 0.01f
-                    val wy = (height / 2f - y) * 0.01f
-                    if (abs(wy - yMeters) <= band) out.add(floatArrayOf(wx, wy, d))
-                }
-            }
-            out
+            return points.filter { abs(it[1] - yMeters) <= band }
         }
+        val map = depthMap ?: return emptyList()
+        val out = ArrayList<FloatArray>(1024)
+        for (y in 0 until height step 4) {
+            for (x in 0 until width step 4) {
+                val d = map[y * rowStride + x]
+                if (d <= 0f || !d.isFinite()) continue
+                val wx = (x - width / 2f) * POINT_SCALE
+                val wy = (height / 2f - y) * POINT_SCALE
+                if (abs(wy - yMeters) <= band) out.add(floatArrayOf(wx, wy, d))
+            }
+        }
+        return out
+    }
 
     /** World coordinate of a pixel — or null if no depth sample exists. */
     fun worldPointAt(px: Float, py: Float): FloatArray? {
@@ -51,12 +53,16 @@ class DepthSnapshot(
         val iy = py.toInt().coerceIn(0, height - 1)
         val d = map[iy * rowStride + ix]
         if (d <= 0f || !d.isFinite()) return null
-        val wx = (ix - width / 2f) * 0.01f
-        val wy = (height / 2f - iy) * 0.01f
+        val wx = (ix - width / 2f) * POINT_SCALE
+        val wy = (height / 2f - iy) * POINT_SCALE
         return floatArrayOf(wx, wy, d)
     }
 
-    /** Approximate metres to the subject (median world-Z of all points). */
+    /**
+     * Approximate metres to the subject (median world-Z of all points).
+     * Tries the depth map first (per-pixel Z at the landmark), then the
+     * point cloud as a coarse fallback.
+     */
     fun estimatedDistance(landmark: Landmarks.Point?): Double? {
         if (landmark == null) return null
         worldPointAt(landmark.x, landmark.y)?.let { return it[2].toDouble() }
@@ -66,8 +72,18 @@ class DepthSnapshot(
     }
 
     companion object {
-        /** Empty placeholder; measurement extractor will fall back to
-         *  anthropometric regression only. */
-        fun empty(): DepthSnapshot = DepthSnapshot(0, 0, emptyList(), null, 0)
+        // 1 cm/pixel — placeholder pinhole scale. The real scale is
+        // derived from focal length in the ARCore path, but the depthMap
+        // path only has raw per-pixel metres, so this is the unit
+        // conversion the synthesised points use to land in world space.
+        private const val POINT_SCALE = 0.01f
+
+        /**
+         * Empty placeholder; measurement extractor will fall back to
+         *  anthropometric regression only. Equivalent to the no-depth
+         *  CameraX path.
+         */
+        fun flat(width: Int, height: Int): DepthSnapshot =
+            DepthSnapshot(width, height, emptyList(), null, width)
     }
 }

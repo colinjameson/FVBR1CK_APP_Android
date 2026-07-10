@@ -17,7 +17,7 @@ object Theme {
 
     // Onyx / void / carbon / graphite
     val onyx   = Color(0xFF111114)
-    val void_  = Color(0xFF0A0A0D)
+    val void   = Color(0xFF0A0A0D)
     val carbon = Color(0xFF18181C)
     val graphite = Color(0xFF2A2A30)
 

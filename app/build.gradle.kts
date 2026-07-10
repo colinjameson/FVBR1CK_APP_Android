@@ -1,7 +1,6 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
 }
@@ -47,6 +46,11 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    composeOptions {
+        // Kotlin 1.9.24 ships Compose compiler 1.5.14.
+        kotlinCompilerExtensionVersion = "1.5.14"
     }
 
     packaging {
@@ -109,10 +113,10 @@ dependencies {
     implementation("com.google.mlkit:pose-detection-accurate:18.0.0-beta5")
 
     // Filament for the 3D avatar + PBR fabrics (Android equivalent of SceneKit)
-    implementation("com.google.android.filament:filament-android:1.51.5")
-    implementation("com.google.android.filament:filament-utils-android:1.51.5")
-    implementation("com.google.android.filament:filamat-android:1.51.5")
-    implementation("com.google.android.filament:gltfio-android:1.51.5")
+    implementation("com.google.android.filament:filament-android:1.51.6")
+    implementation("com.google.android.filament:filament-utils-android:1.51.6")
+    implementation("com.google.android.filament:filamat-android:1.51.6")
+    implementation("com.google.android.filament:gltfio-android:1.51.6")
 
     // Kotlinx serialization for shared data export
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")

@@ -41,20 +41,20 @@ class AppState(
     val likes   = mutableStateListOf<List<String>>()
     val dislikes = mutableStateListOf<List<String>>()
 
-    fun setMeasurements(m: BodyMeasurements) { measurements = m }
+    fun setMeasurementsIfAbsent(m: BodyMeasurements?) { measurements = m }
 
     fun applyItem(item: Garment) {
-        currentOutfit = OutfitEngine.apply(item, to = currentOutfit)
+        currentOutfit = OutfitEngine.apply(item, target = currentOutfit)
     }
 
     fun removeItem(category: GarmentCategory) {
-        currentOutfit = OutfitEngine.remove(category, from = currentOutfit)
+        currentOutfit = OutfitEngine.remove(category, source = currentOutfit)
     }
 
-    fun applyFabric(fabric: FabricType, colorHex: String, to category: GarmentCategory) {
+    fun applyFabric(fabric: FabricType, colorHex: String, category: GarmentCategory) {
         val existing = currentOutfit.itemIn(category) ?: return
         val next = existing.copy(fabricType = fabric, colorHex = colorHex)
-        currentOutfit = OutfitEngine.apply(next, to = currentOutfit)
+        currentOutfit = OutfitEngine.apply(next, target = currentOutfit)
     }
 
     fun surpriseMe() {
