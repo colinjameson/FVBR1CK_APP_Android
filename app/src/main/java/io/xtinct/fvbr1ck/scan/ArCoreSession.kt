@@ -27,7 +27,17 @@ class ArCoreSession(private val context: Context) {
     private var installing: Boolean = false
 
     fun probe(): Availability {
-        val raw = ArCoreApk.getInstance().checkAvailability(context)
+        // The ARCore classes resolve at compile time only — at runtime
+        // they're missing unless the user installed the ARCore APK. Look
+        // for the Session class first; missing classes throw NoClassDef
+        // on first reference, which we catch and report.
+        val raw = try {
+            ArCoreApk.getInstance().checkAvailability(context)
+        } catch (_: NoClassDefFoundError) {
+            return Availability.UNSUPPORTED
+        } catch (_: Throwable) {
+            return Availability.UNKNOWN
+        }
         cachedAvailability = when {
             raw.isSupported -> Availability.SUPPORTED
             raw.isTransient -> Availability.UNKNOWN
@@ -41,6 +51,10 @@ class ArCoreSession(private val context: Context) {
             val status = ArCoreApk.getInstance().requestInstall(activity, userRequestedInstall)
             installing = status == ArCoreApk.InstallStatus.INSTALL_REQUESTED
             installing
+        } catch (_: NoClassDefFoundError) {
+            // ARCore APK not installed — the scan UI will surface a
+            // "tap to fetch ARCore" button instead.
+            false
         } catch (t: Throwable) {
             Log.w(TAG, "requestInstall failed", t)
             false

@@ -6,13 +6,12 @@ import androidx.camera.core.ImageProxy
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.pose.Pose
 import com.google.mlkit.vision.pose.PoseDetection
-import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
 import com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions
 
 /**
  * Wraps ML Kit's BlazePose detector in an [ImageAnalysis.Analyzer].
  *
- * The detector is built from `AccuratePoseDetectorOptions` with
+ * The detector is built from `PoseDetectorOptions` with
  * `STREAM_MODE` so we can process the live CameraX frame stream without
  * re-allocating a model. Pose results are delivered on the main thread
  * via [onPose] for the scan UI to draw and the measurement extractor
@@ -52,8 +51,8 @@ class PoseDetector(
 
 /** Lazy single-shot convenience for the intro/preview screens. */
 class StaticPoseDetector {
-    private val options: PoseDetectorOptions = PoseDetectorOptions.Builder()
-        .setDetectorMode(PoseDetectorOptions.SINGLE_IMAGE_MODE)
+    private val options: AccuratePoseDetectorOptions = AccuratePoseDetectorOptions.Builder()
+        .setDetectorMode(AccuratePoseDetectorOptions.SINGLE_IMAGE_MODE)
         .build()
     private val detector = PoseDetection.getClient(options)
 

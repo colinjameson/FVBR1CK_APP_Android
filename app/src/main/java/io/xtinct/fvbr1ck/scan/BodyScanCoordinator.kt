@@ -70,6 +70,14 @@ class BodyScanCoordinator(private val context: Context) : ViewModel() {
                         e.message ?: "ARCore unavailable"
                     )
                     return@launch
+                } catch (_: NoClassDefFoundError) {
+                    // ARCore APK is not installed on the device. Fall
+                    // through to the CameraX path so the rest of the
+                    // scan UI still works.
+                    android.util.Log.w(
+                        "BodyScanCoordinator",
+                        "ARCore classes missing at runtime; using CameraX fallback"
+                    )
                 }
             } else {
                 val owner = activity as? LifecycleOwner ?: return@launch

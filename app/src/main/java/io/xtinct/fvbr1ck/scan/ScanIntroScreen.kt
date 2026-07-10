@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,7 +27,8 @@ fun ScanIntroScreen(
     supportsBodyTracking: Boolean,
     supportsLiDAR: Boolean,
     onBeginScan: () -> Unit,
-    onUseDemo: () -> Unit
+    onUseDemo: () -> Unit,
+    onInstallArCore: () -> Unit = {}
 ) {
     Box(modifier = Modifier.fillMaxSize().background(Theme.void)) {
         GridBackground(spacing = 32, color = Theme.violet.copy(alpha = 0.10f))
@@ -45,7 +47,8 @@ fun ScanIntroScreen(
                 supportsBodyTracking = supportsBodyTracking,
                 supportsLiDAR = supportsLiDAR,
                 onBeginScan = onBeginScan,
-                onUseDemo = onUseDemo
+                onUseDemo = onUseDemo,
+                onInstallArCore = onInstallArCore
             )
         }
     }
@@ -122,9 +125,16 @@ private fun Actions(
     supportsBodyTracking: Boolean,
     supportsLiDAR: Boolean,
     onBeginScan: () -> Unit,
-    onUseDemo: () -> Unit
+    onUseDemo: () -> Unit,
+    onInstallArCore: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        HUDButton(
+            label = "Install ARCore (3 MB)",
+            icon = Icons.Filled.Download,
+            style = io.xtinct.fvbr1ck.designsystem.HUDStyle.Secondary,
+            onClick = onInstallArCore
+        )
         if (supportsBodyTracking) {
             HUDButton(
                 label = "Begin Scan",

@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.xtinct.fvbr1ck.designsystem.Theme
@@ -55,6 +56,7 @@ private fun App() {
     }
     val garments by app.wardrobe.garments.collectAsState()
     val savedLooks by app.wardrobe.savedLooks.collectAsState()
+    val context = LocalContext.current
 
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize().background(Theme.void)) {
@@ -66,6 +68,19 @@ private fun App() {
                     onUseDemo = {
                         app.setMeasurementsIfAbsent(BodyMeasurements.DEMO)
                         dest = Destination.DESIGNER
+                    },
+                    onInstallArCore = {
+                        try {
+                            val apkUrl = "https://zo.pub/colinjameson/fvbr1ck-arcore-apk/Google_Play_Services_for_AR_1.51.0.apk"
+                            val intent = android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(apkUrl),
+                            )
+                            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.startActivity(intent)
+                        } catch (t: Throwable) {
+                            Log.w("FVBR1CK", "Could not launch ARCore download", t)
+                        }
                     }
                 )
                 Destination.DESIGNER -> DesignerScreen(

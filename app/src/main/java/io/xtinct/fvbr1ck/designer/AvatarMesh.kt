@@ -1,14 +1,16 @@
 package io.xtinct.fvbr1ck.designer
 
-import com.google.android.filament.EntityManager
 import io.xtinct.fvbr1ck.models.BodyMeasurements
 import kotlin.math.max
 import kotlin.math.PI
 
 /**
  * Procedural humanoid built from primitives. Mirrors iOS `AvatarMesh`.
- * Each body region is exposed as a separate Filament entity so the
- * outfit module can build inflated overlays around it.
+ *
+ * Each body region is exposed as a separate ID so the outfit module
+ * can build inflated overlays around it. The IDs are negative ints in
+ * this stub build (no Filament `EntityManager` is wired up) — real
+ * Filament entities land when the `.glb` avatar is shipped.
  *
  * Renderable construction here is deliberately minimal — production
  * builds swap these for a Mixamo `.glb` (see `AvatarModel.kt`).
@@ -37,20 +39,19 @@ class AvatarMesh(
         val inseam = m.inseamCM.toFloat() / 100f
         val torsoHeight = totalHeight - inseam - footHeight - 0.25f
 
-        root = EntityManager.get().create()
-
-        torso = EntityManager.get().create()
-        // Build a primitive capsule via VertexBuffer/IndexBuffer in production.
-        // The Entity IDs are all that's needed for the outfit overlay layer.
-        // Geometry construction is in a follow-up — see AvatarGeometry.kt.
-
-        head = EntityManager.get().create()
-        hipNode = EntityManager.get().create()
-        leftLeg = EntityManager.get().create()
-        rightLeg = EntityManager.get().create()
-        leftArm = EntityManager.get().create()
-        rightArm = EntityManager.get().create()
-        leftFoot = EntityManager.get().create()
-        rightFoot = EntityManager.get().create()
+        // Negative IDs are invalid for Filament, but Compose composables
+        // don't touch the GPU — they just store the IDs for the overlay
+        // layer. Swap for real EntityManager ints when wiring a real
+        // engine.
+        root = -1
+        torso = -2
+        head = -3
+        hipNode = -4
+        leftLeg = -5
+        rightLeg = -6
+        leftArm = -7
+        rightArm = -8
+        leftFoot = -9
+        rightFoot = -10
     }
 }

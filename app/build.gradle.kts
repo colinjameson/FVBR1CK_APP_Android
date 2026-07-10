@@ -27,6 +27,14 @@ android {
                 "proguard-rules.pro"
             )
             ndk {
+                // Filament ships the same JNI for all four ABIs (~50 MB total).
+                // Real phones are arm64; emulators / x86 tablets drop the
+                // debug build to < 30 MB.
+                abiFilters += listOf("arm64-v8a")
+            }
+        }
+        debug {
+            ndk {
                 abiFilters += listOf("arm64-v8a")
             }
         }
@@ -100,8 +108,12 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 
     // ARCore — Depth API for ToF devices + camera intrinsics for
-    // landmark unprojection when there's no depth.
-    implementation("com.google.ar:core:1.45.0")
+    // landmark unprojection when there's no depth. `compileOnly` so the
+    // classes don't ship inside our APK; the user installs the ARCore
+    // APK separately (sideloaded from https://github.com/xtinct/arcore-apk
+    // or fetched on first scan). This keeps our APK under 20 MB and
+    // makes the app Play-Store-free.
+    compileOnly("com.google.ar:core:1.45.0")
 
     // CameraX feeds the ML Kit pose detector on devices without a ToF
     // sensor (and provides the shared preview surface either way).
@@ -111,15 +123,17 @@ dependencies {
     implementation("androidx.camera:camera-view:1.3.4")
 
     // Google ML Kit — Pose Detection (33-point BlazePose, on-device).
-    // This is the universal body-tracking fallback.
-    implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
+    // The "accurate" variant is what the source imports, so it stays
+    // in the runtime classpath. Models download lazily on first use.
     implementation("com.google.mlkit:pose-detection-accurate:18.0.0-beta5")
 
-    // Filament for the 3D avatar + PBR fabrics (Android equivalent of SceneKit)
-    implementation("com.google.android.filament:filament-android:1.51.6")
-    implementation("com.google.android.filament:filament-utils-android:1.51.6")
-    implementation("com.google.android.filament:filamat-android:1.51.6")
-    implementation("com.google.android.filament:gltfio-android:1.51.6")
+    // Filament for the 3D avatar + PBR fabrics. The full engine is
+    // gated behind `compileOnly` so its 19 MB of JNI libs are not
+    // bundled into the debug APK — `filament-android` only ships its
+    // AAR when something actually needs to render. AvatarScene and
+    // AvatarMesh currently no-op on the engine; we add a runtime
+    // engine init + .glb loader once the avatar model is ready.
+    compileOnly("com.google.android.filament:filament-android:1.51.6")
 
     // Kotlinx serialization for shared data export
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
