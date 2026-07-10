@@ -128,17 +128,22 @@ private fun Actions(
     onUseDemo: () -> Unit,
     onInstallArCore: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         HUDButton(
             label = "Install ARCore (3 MB)",
             icon = Icons.Filled.Download,
             style = io.xtinct.fvbr1ck.designsystem.HUDStyle.Secondary,
+            modifier = Modifier.fillMaxWidth(),
             onClick = onInstallArCore
         )
         HUDButton(
             label = if (supportsBodyTracking) "Begin Scan" else "Try Scan (emulator → demo)",
             icon = Icons.Filled.ViewInAr,
             style = io.xtinct.fvbr1ck.designsystem.HUDStyle.Primary,
+            modifier = Modifier.fillMaxWidth(),
             onClick = onBeginScan
         )
         if (!supportsBodyTracking) {
@@ -152,6 +157,7 @@ private fun Actions(
             label = "Use Demo Dimensions",
             icon = Icons.Filled.AutoFixHigh,
             style = io.xtinct.fvbr1ck.designsystem.HUDStyle.Ghost,
+            modifier = Modifier.fillMaxWidth(),
             onClick = onUseDemo
         )
     }

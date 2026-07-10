@@ -80,16 +80,22 @@ fun DesignerScreen(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 16.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             OutfitBadges()
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 HUDButton(
                     label = "SURPRISE ME",
                     icon = Icons.Filled.AutoAwesome,
                     style = HUDStyle.Primary,
+                    modifier = Modifier.weight(1f),
                     onClick = onSurpriseMe
                 )
                 IconButton(onClick = onLike) {
@@ -99,17 +105,22 @@ fun DesignerScreen(
                     Icon(Icons.Filled.ThumbDown, contentDescription = "Dislike", tint = Theme.danger)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 HUDButton(
                     label = "SAVE LOOK",
                     icon = Icons.Filled.Bookmark,
                     style = HUDStyle.Secondary,
+                    modifier = Modifier.weight(1f),
                     onClick = { showSaveDialog = true }
                 )
                 HUDButton(
                     label = "WARDROBE",
                     icon = Icons.Filled.Checkroom,
                     style = HUDStyle.Secondary,
+                    modifier = Modifier.weight(1f),
                     onClick = onOpenWardrobe
                 )
             }
@@ -153,7 +164,10 @@ private fun TopHUD(
     onPose: (AvatarPose) -> Unit,
     onOpenFabrics: () -> Unit
 ) {
-    Row(verticalAlignment = Alignment.Top) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top
+    ) {
         PoseChips(pose = pose, onPose = onPose)
         Spacer(Modifier.weight(1f))
         Column(
