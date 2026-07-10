@@ -17,10 +17,16 @@ import io.xtinct.fvbr1ck.models.Garment
 import io.xtinct.fvbr1ck.models.GarmentCategory
 import io.xtinct.fvbr1ck.models.SavedLook
 import io.xtinct.fvbr1ck.models.Outfit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -158,6 +164,15 @@ abstract class WardrobeDatabase : RoomDatabase() {
 class WardrobeStore(private val dao: WardrobeDao) {
     private val _garments = MutableStateFlow<List<Garment>>(emptyList())
     val garments: StateFlow<List<Garment>> = _garments.asStateFlow()
+
+    val savedLooks: StateFlow<List<SavedLook>> =
+        dao.observeLooks()
+            .map { rows -> rows.map { it.toModel() } }
+            .stateIn(
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+                started = SharingStarted.Eagerly,
+                initialValue = emptyList()
+            )
 
     suspend fun load() {
         val existing = dao.loadAll()

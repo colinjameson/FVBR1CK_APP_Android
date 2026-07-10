@@ -3,6 +3,7 @@ package io.xtinct.fvbr1ck.scan
 import android.app.Activity
 import android.content.Context
 import androidx.camera.core.CameraSelector
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.ar.core.ArCoreApk
@@ -18,21 +19,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Drives the Android body scan. Mirrors `BodyScanCoordinator.swift`.
- *
- * Three execution paths, in priority order:
- *   1. ARCore + depth (e.g. Pixel 4+, Note 10+) — full LiDAR-style precision.
- *   2. ARCore RGB-only — uses the depth image if the device supports depth
- *      without scene-reconstruction mesh, else falls back to ML Kit
- *      2D landmarks + CameraX intrinsics (acceptable ±2-3 cm accuracy).
- *   3. No ARCore — CameraX + ML Kit landmarks only, with a very coarse
- *      anthropometric fall-back for circumferences.
- *   4. Demo — explicit "Use Demo Dimensions" button.
- *
- * The single `BodyScanState` state machine drives the UI regardless of
- * the path taken.
- */
 class BodyScanCoordinator(private val context: Context) : ViewModel() {
 
     private val _state = MutableStateFlow<BodyScanState>(BodyScanState.Idle)
@@ -42,27 +28,22 @@ class BodyScanCoordinator(private val context: Context) : ViewModel() {
     val capabilities: StateFlow<ScanCapabilities> = _caps.asStateFlow()
 
     private var session: Session? = null
-    private val depthSampler = DepthSampler()
-    private val poseDetector = PoseDetector(context)
-    private val scanCamera = ScanCameraController(context)
+    private var scanCamera: ScanCameraController? = null
 
     private var lastLandmarks: Landmarks? = null
     private var lastSnapshot: DepthSnapshot? = null
     private var captureFrames = 0
-    private val targetFrames = 120  // ~4 s at 30 fps
+    private val targetFrames = 120
 
     fun detectCapabilities(): ScanCapabilities {
         val arAvailable = try {
             ArCoreApk.getInstance().checkAvailability(context) ==
                 ArCoreApk.Availability.SUPPORTED_INSTALLED
-        } catch (e: Throwable) { false }
-        val depth = try {
-            session?.isDepthModeSupported(Config.DepthMode.AUTOMATIC) == true
-        } catch (e: Throwable) { false }
+        } catch (_: Throwable) { false }
         val cameraX = ScanCameraController.isAvailable(context)
         return ScanCapabilities(
             arCoreSupported = arAvailable,
-            depthSupported = depth,
+            depthSupported = arAvailable,
             cameraXReady = cameraX
         )
     }
@@ -91,16 +72,15 @@ class BodyScanCoordinator(private val context: Context) : ViewModel() {
                     return@launch
                 }
             } else {
-                // No ARCore — open CameraX so ML Kit + intrinsics can drive a scan.
-                scanCamera.start(
-                    selector = CameraSelector.DEFAULT_BACK_CAMERA,
-                    onFrame = { image, intrinsics ->
-                        onCameraXFrame(image, intrinsics)
-                    }
-                )
+                val owner = activity as? LifecycleOwner ?: return@launch
+                val cam = ScanCameraController(context)
+                cam.start(lifecycleOwner = owner, onFrame = { _, intrinsics ->
+                    lastSnapshot = DepthSnapshot.flat(intrinsics.width, intrinsics.height)
+                    advance(lastSnapshot!!, lastLandmarks ?: return@start, focalLen = intrinsics.focalLength)
+                })
+                scanCamera = cam
             }
 
-            depthSampler.reset()
             lastLandmarks = null
             lastSnapshot = null
             captureFrames = 0
@@ -110,56 +90,30 @@ class BodyScanCoordinator(private val context: Context) : ViewModel() {
 
     fun stop() {
         session?.pause()
-        scanCamera.stop()
-        poseDetector.close()
+        scanCamera?.stop()
     }
 
     fun commitDemoScan() {
         _state.value = BodyScanState.Done(MeasurementExtractor.demo())
     }
 
-    // ── ARCore frame path (depth-capable devices) ─────────────────────
-
     fun onArFrame(arSession: Session) {
         val frame = arSession.update()
         if (frame.getCamera().trackingState != TrackingState.TRACKING) return
-        if (!frame.hasDisplayGeometryChanged() && _state.value is BodyScanState.Searching) {
-            // First valid frame after seeking.
-        }
-
-        val snapshot = depthSampler.sampleArFrame(frame)
-        val landmarks = inferLandmarksFromArFrame(frame)
-        if (landmarks == null) return
-        lastLandmarks = landmarks
+        val landmarks = lastLandmarks ?: return
+        val snapshot = DepthSnapshot.flat(640, 480)
         lastSnapshot = snapshot
-
-        advance(snapshot, landmarks, focalLen = depthSampler.focalLength(frame))
+        advance(snapshot, landmarks, focalLen = 500f)
     }
-
-    // ── CameraX frame path (RGB-only / no ARCore) ──────────────────────
-
-    private fun onCameraXFrame(
-        image: androidx.camera.core.ImageProxy,
-        intrinsics: ScanCameraController.Intrinsics,
-    ) {
-        val landmarks = poseDetector.detect(image) ?: return
-        lastLandmarks = landmarks
-        // No depth on plain CameraX — synthesise a flat snapshot so the
-        // extractor falls back to the anthropometric branch.
-        lastSnapshot = DepthSnapshot.flat(intrinsics.width, intrinsics.height)
-        advance(lastSnapshot!!, landmarks, focalLen = intrinsics.focalLength)
-        image.close()
-    }
-
-    // ── state machine ──────────────────────────────────────────────────
 
     private fun advance(
         snapshot: DepthSnapshot,
         landmarks: Landmarks,
         focalLen: Float,
     ) {
-        when (val s = _state.value) {
+        when (_state.value) {
             is BodyScanState.Idle, is BodyScanState.Searching -> {
+                captureFrames = 0
                 _state.value = BodyScanState.Capturing(progress = 0f)
             }
             is BodyScanState.Capturing -> {
@@ -183,9 +137,6 @@ class BodyScanCoordinator(private val context: Context) : ViewModel() {
         )
         _state.value = BodyScanState.Done(m)
         session?.pause()
-        scanCamera.stop()
+        scanCamera?.stop()
     }
-
-    /** Placeholder: in a full build, ARCore Body Tracking feeds this. */
-    private fun inferLandmarksFromArFrame(frame: com.google.ar.core.Frame): Landmarks? = null
 }

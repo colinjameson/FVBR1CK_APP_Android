@@ -1,8 +1,6 @@
 package io.xtinct.fvbr1ck.designer
 
-import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
-import com.google.android.filament.RenderableManager
 import io.xtinct.fvbr1ck.models.BodyMeasurements
 import kotlin.math.max
 import kotlin.math.PI
@@ -16,7 +14,6 @@ import kotlin.math.PI
  * builds swap these for a Mixamo `.glb` (see `AvatarModel.kt`).
  */
 class AvatarMesh(
-    engine: Engine,
     measurements: BodyMeasurements = BodyMeasurements.DEMO
 ) {
     val root: Int

@@ -11,7 +11,7 @@
     <application
         android:name=".Fvbr1ckApplication"
         android:label="Atelier"
-        android:theme="@style/Theme.Material3.DayNight.NoActionBar"
+        android:theme="@style/Theme.FVBR1CK"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher">
 
@@ -21,7 +21,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:screenOrientation="portrait"
-            android:theme="@style/Theme.Material3.DayNight.NoActionBar">
+            android:theme="@style/Theme.FVBR1CK">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

@@ -8,20 +8,20 @@ import java.util.Date
  * Multi-tender payment selection. Mirrors iOS `PaymentMethodPicker.swift`
  * and `OrderConfirmationView.swift`.
  */
-enum class PaymentMethod {
-    ELECTRONIC_TRANSFER,
-    CASH,
-    CRYPTO,
-    GOLD_OR_BARTER,
-    CREDIT_CARD
+enum class PaymentMethod(val displayName: String) {
+    ELECTRONIC_TRANSFER("Electronic Transfer"),
+    CASH("Cash"),
+    CRYPTO("Crypto"),
+    GOLD_OR_BARTER("Gold / Barter"),
+    CREDIT_CARD("Credit Card")
 }
 
 data class Order(
-    val id: String,
+    val id: String = java.util.UUID.randomUUID().toString(),
     val outfit: Outfit,
-    val measurements: BodyMeasurements,
-    val photoUris: List<String>,
-    val fitNotes: String,
+    val measurements: BodyMeasurements? = null,
+    val photoUris: List<String> = emptyList(),
+    val fitNotes: String = "",
     val paymentMethod: PaymentMethod,
     val createdAt: Date = Date()
 ) {

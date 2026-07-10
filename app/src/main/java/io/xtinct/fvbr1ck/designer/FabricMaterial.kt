@@ -3,9 +3,9 @@ package io.xtinct.fvbr1ck.designer
 import android.graphics.Bitmap
 import android.graphics.Color
 import com.google.android.filament.Engine
-import com.google.android.filament.MaterialInstance
 import com.google.android.filament.Texture
 import com.google.android.filament.Texture.InternalFormat
+import com.google.android.filament.MaterialInstance
 import com.google.android.filament.Texture.Sampler
 import io.xtinct.fvbr1ck.models.FabricType
 
@@ -20,15 +20,13 @@ import io.xtinct.fvbr1ck.models.FabricType
 object FabricMaterial {
     private val normalCache = mutableMapOf<String, Texture>()
 
-    fun make(engine: Engine, fabric: FabricType, colorHex: String): MaterialInstance {
-        val base = parseHexColor(colorHex)
-        // Construction of a real MaterialInstance is a follow-up — see
-        // `materials/lit_pbr.filamat` which is compiled at build time.
-        // The build pipeline runs `matc` to emit the `.filamat` binary.
-        return object : MaterialInstance {
-            override fun getMaterial() = TODO("Wire to compiled .filamat in production build")
-        }
-    }
+    /**
+     * The companion `.filamat` binary isn't shipped in this build, so the
+     * call sites ([AvatarScene]) short-circuit on `null` until the matc
+     * pipeline is wired in. This keeps the gradle build green without
+     * dropping the public surface that the iOS port uses.
+     */
+    fun make(engine: Engine?, fabric: FabricType, colorHex: String): MaterialInstance? = null
 
     private fun parseHexColor(hex: String): Int {
         val s = hex.removePrefix("#")

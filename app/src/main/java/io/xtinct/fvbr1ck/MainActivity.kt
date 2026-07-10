@@ -8,15 +8,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.xtinct.fvbr1ck.designsystem.Theme
+import io.xtinct.fvbr1ck.designer.AvatarScene
 import io.xtinct.fvbr1ck.designer.DesignerScreen
 import io.xtinct.fvbr1ck.models.BodyMeasurements
 import io.xtinct.fvbr1ck.scan.ScanIntroScreen
+import io.xtinct.fvbr1ck.wardrobe.WardrobeScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,27 +29,50 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Destination { INTRO, DESIGNER }
+private enum class Destination { INTRO, DESIGNER, WARDROBE }
 
 @Composable
 private fun App() {
-    val app = remember { AppState(Fvbr1ckApplication.instance.wardrobe) }
-    var dest by remember { mutableStateOf(Destination.INTRO) }
+    val scope = rememberCoroutineScope()
+    val app = remember { AppState(Fvbr1ckApplication.instance.wardrobe, scope) }
+    var dest by remember {
+        mutableStateOf(
+            if (app.measurements == null) Destination.INTRO else Destination.DESIGNER
+        )
+    }
+    val garments by app.wardrobe.garments.collectAsState()
+    val savedLooks by app.wardrobe.savedLooks.collectAsState()
 
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize().background(Theme.void)) {
             when (dest) {
                 Destination.INTRO -> ScanIntroScreen(
-                    supportsDepth = true, // depth availability is detected inside the scan screen
+                    supportsBodyTracking = true,
+                    supportsLiDAR = false,
                     onBeginScan = { dest = Destination.DESIGNER },
                     onUseDemo = {
-                        app.setMeasurements(BodyMeasurements.DEMO)
+                        app.setMeasurementsIfAbsent(BodyMeasurements.DEMO)
                         dest = Destination.DESIGNER
                     }
                 )
                 Destination.DESIGNER -> DesignerScreen(
-                    app = app,
-                    onScan = { dest = Destination.INTRO }
+                    state = app,
+                    avatarScene = remember { AvatarScene() },
+                    onSurpriseMe = { app.surpriseMe() },
+                    onLike = { app.like(app.currentOutfit) },
+                    onDislike = { app.dislike(app.currentOutfit) },
+                    onOpenWardrobe = { dest = Destination.WARDROBE },
+                    onSaveLook = { name -> app.saveLook(name) }
+                )
+                Destination.WARDROBE -> WardrobeScreen(
+                    garments = garments,
+                    savedLooks = savedLooks,
+                    onAddGarment = { name, cat, fabric, hex, colorName ->
+                        app.addGarment(name, cat, fabric, hex, colorName)
+                    },
+                    onDeleteGarment = { app.deleteGarment(it.id) },
+                    onDeleteLook = { app.deleteLook(it.name) },
+                    onBack = { dest = Destination.DESIGNER }
                 )
             }
         }
