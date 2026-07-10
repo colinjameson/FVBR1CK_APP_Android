@@ -12,7 +12,6 @@ import io.xtinct.fvbr1ck.models.GarmentCategory
 import io.xtinct.fvbr1ck.models.Outfit
 import io.xtinct.fvbr1ck.models.SavedLook
 import io.xtinct.fvbr1ck.outfitengine.OutfitEngine
-import io.xtinct.fvbr1ck.outfitengine.OutfitScorer
 import io.xtinct.fvbr1ck.wardrobe.WardrobeStoreShim
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -36,6 +35,10 @@ class AppState(
         private set
     var currentOutfit by mutableStateOf(Outfit())
         private set
+
+    // Bounded to keep the O(history × candidate) overlap scan in
+    // OutfitEngine.generate from regressing as the user plays.
+    private val maxHistory = 50
 
     val history = mutableStateListOf<List<String>>()
     val likes   = mutableStateListOf<List<String>>()
@@ -66,15 +69,15 @@ class AppState(
             dislikes = dislikes.toList()
         )
         currentOutfit = next
-        history.add(next.items.map { it.id })
+        appendBounded(history, next.items.map { it.id })
     }
 
-    fun like(outfit: Outfit) {
-        likes.add(outfit.items.map { it.id })
-    }
+    fun like(outfit: Outfit)    = appendBounded(likes,    outfit.items.map { it.id })
+    fun dislike(outfit: Outfit) = appendBounded(dislikes, outfit.items.map { it.id })
 
-    fun dislike(outfit: Outfit) {
-        dislikes.add(outfit.items.map { it.id })
+    private fun <T> appendBounded(list: androidx.compose.runtime.snapshots.SnapshotStateList<T>, item: T) {
+        list.add(item)
+        while (list.size > maxHistory) list.removeAt(0)
     }
 
     fun saveLook(name: String) {
@@ -117,5 +120,3 @@ class AppState(
         scope.launch { wardrobe.deleteLook(id) }
     }
 }
-
-fun outfitScoreForDisplay(outfit: Outfit) = OutfitScorer.score(outfit)

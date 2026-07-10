@@ -65,28 +65,22 @@ class BodyScanCoordinator(private val context: Context) : ViewModel() {
                         configure(cfg)
                         resume()
                     }
-                } catch (e: UnavailableException) {
-                    _state.value = BodyScanState.Error(
-                        e.message ?: "ARCore unavailable"
-                    )
-                    return@launch
                 } catch (_: NoClassDefFoundError) {
-                    // ARCore APK is not installed on the device. Fall
-                    // through to the CameraX path so the rest of the
-                    // scan UI still works.
+                    // ARCore APK is not installed on the device. The
+                    // outer checkAvailability should have caught this,
+                    // but if the APK was uninstalled between the probe
+                    // and the Session() call, fall through to CameraX.
                     android.util.Log.w(
                         "BodyScanCoordinator",
                         "ARCore classes missing at runtime; using CameraX fallback"
                     )
+                    startCameraXPath(activity)
+                } catch (e: UnavailableException) {
+                    _state.value = BodyScanState.Error(e.message ?: "ARCore unavailable")
+                    return@launch
                 }
             } else {
-                val owner = activity as? LifecycleOwner ?: return@launch
-                val cam = ScanCameraController(context)
-                cam.start(lifecycleOwner = owner, onFrame = { _, intrinsics ->
-                    lastSnapshot = DepthSnapshot.flat(intrinsics.width, intrinsics.height)
-                    advance(lastSnapshot!!, lastLandmarks ?: return@start, focalLen = intrinsics.focalLength)
-                })
-                scanCamera = cam
+                startCameraXPath(activity)
             }
 
             lastLandmarks = null
@@ -99,6 +93,16 @@ class BodyScanCoordinator(private val context: Context) : ViewModel() {
     fun stop() {
         session?.pause()
         scanCamera?.stop()
+    }
+
+    private fun startCameraXPath(activity: Activity) {
+        val owner = activity as? LifecycleOwner ?: return
+        val cam = ScanCameraController(context)
+        cam.start(lifecycleOwner = owner, onFrame = { _, intrinsics ->
+            lastSnapshot = DepthSnapshot.flat(intrinsics.width, intrinsics.height)
+            advance(lastSnapshot!!, lastLandmarks ?: return@start, focalLen = intrinsics.focalLength)
+        })
+        scanCamera = cam
     }
 
     fun commitDemoScan() {

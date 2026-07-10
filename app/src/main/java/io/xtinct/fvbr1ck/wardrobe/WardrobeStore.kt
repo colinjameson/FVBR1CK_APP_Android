@@ -189,16 +189,20 @@ class WardrobeStore(private val dao: WardrobeDao) : WardrobeStoreShim {
         if (existing.isEmpty()) {
             Catalog.default.forEach { dao.upsert(GarmentEntity.fromModel(it)) }
         }
-        _garments.value = dao.loadAll().map { it.toModel() }
+        refresh()
     }
 
     override suspend fun add(g: Garment) {
         dao.upsert(GarmentEntity.fromModel(g))
-        _garments.value = dao.loadAll().map { it.toModel() }
+        refresh()
     }
 
     override suspend fun remove(id: String) {
         dao.delete(id)
+        refresh()
+    }
+
+    private suspend fun refresh() {
         _garments.value = dao.loadAll().map { it.toModel() }
     }
 

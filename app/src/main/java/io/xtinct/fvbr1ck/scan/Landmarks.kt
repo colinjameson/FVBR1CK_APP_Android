@@ -51,11 +51,10 @@ data class Landmarks(
         fun fromPose(pose: Pose, imageW: Int, imageH: Int): Landmarks {
             fun p(type: Int): Point? {
                 val lm = pose.getPoseLandmark(type) ?: return null
-                                val inFrame = pose.getPoseLandmark(type)?.inFrameLikelihood ?: 0f
-                if (inFrame < 0.5f) return null
+                if (lm.inFrameLikelihood < 0.5f) return null
                 val x = (lm.position.x / imageW).coerceIn(0f, 1f)
                 val y = (lm.position.y / imageH).coerceIn(0f, 1f)
-                return Point(x, y, inFrame)
+                return Point(x, y, lm.inFrameLikelihood)
             }
             return Landmarks(
                 nose          = p(PoseLandmark.NOSE),

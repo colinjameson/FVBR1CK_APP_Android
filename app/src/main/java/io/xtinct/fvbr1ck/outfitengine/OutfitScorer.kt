@@ -19,6 +19,7 @@ object OutfitScorer {
     private const val W_COLOR = 0.40
     private const val W_FABRIC = 0.35
     private const val W_SIZE = 0.25
+    private const val MAX_STARS = 5
 
     private val sizeGroups = mapOf(
         "xxs" to 0, "xs" to 0,
@@ -97,7 +98,7 @@ object OutfitScorer {
         val size   = sizeConsistencyScore(outfit)
 
         val composite = color * W_COLOR + fabric * W_FABRIC + size * W_SIZE
-        val stars = (composite * 5).let { (it).coerceIn(0.0, 5.0) }.let { kotlin.math.ceil(it).toInt().coerceIn(1, 5) }
+        val stars = ((composite * MAX_STARS).toInt() + 1).coerceIn(1, MAX_STARS)
         val label = buildLabel(color, fabric, size)
         return OutfitScore(composite, stars, label, color, fabric, size)
     }

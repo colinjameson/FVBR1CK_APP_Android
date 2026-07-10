@@ -17,27 +17,53 @@ import kotlin.math.min
 object ColorHarmony {
     fun harmonyScore(hexColors: List<String>): Double {
         if (hexColors.isEmpty()) return 0.0
-        val hues = hexColors.mapNotNull { hexToHue(it) }
-        if (hues.isEmpty()) return 0.0
+        // Parse each color once; reuse the result for hue/lightness/saturation.
+        val parsed = hexColors.map { parse(it) }
+        if (parsed.all { it == null }) return 0.0
 
-        // Detect monochrome (similar L+S, varied H is fine if L/S are tight).
-        val lightnesses = hexColors.map { hexToLightness(it) }
+        val saturations = parsed.map { it?.saturation ?: 0.0 }
+        if (saturations.average() < 0.10) return 0.95
+
+        val hues = parsed.mapNotNull { it?.hue }
+        if (hues.isEmpty()) return 0.95
+
+        val lightnesses = parsed.map { it?.lightness ?: 0.5 }
         val lightnessSpread = lightnesses.max() - lightnesses.min()
         if (lightnessSpread < 0.08) return 1.0
 
-        // Detect neutrals (low saturation across the board).
-        val saturations = hexColors.map { hexToSaturation(it) }
-        if (saturations.average() < 0.10) return 0.95
-
-        // Hue spread on the 360° wheel.
         val hueSpread = circularSpread(hues)
         return when {
             hueSpread <= 30.0 -> 1.0
             hueSpread <= 60.0 -> 0.85
-            // Complementary pair?
             complementaryMatch(hues) -> 0.7
             else -> max(0.4, 1.0 - (hueSpread - 60.0) / 200.0)
         }
+    }
+
+    private data class Hsl(val hue: Double?, val lightness: Double, val saturation: Double)
+
+    private fun parse(hex: String): Hsl? {
+        val rgb = hexToRgb(hex) ?: return null
+        val (r, g, b) = rgb
+        val maxV = max(r, max(g, b))
+        val minV = min(r, min(g, b))
+        val d = maxV - minV
+        val hue = if (d == 0.0) null else {
+            val raw = when (maxV) {
+                r -> ((g - b) / d) % 6.0
+                g -> ((b - r) / d) + 2.0
+                else -> ((r - g) / d) + 4.0
+            }
+            val deg = raw * 60.0
+            if (deg < 0) deg + 360.0 else deg
+        }
+        val lightness = (maxV + minV) / 2.0
+        val saturation = when {
+            maxV == minV -> 0.0
+            lightness > 0.5 -> d / (2.0 - maxV - minV)
+            else -> d / (maxV + minV)
+        }
+        return Hsl(hue, lightness, saturation)
     }
 
     private fun complementaryMatch(hues: List<Double>): Boolean {
@@ -64,8 +90,6 @@ object ColorHarmony {
         return 360.0 - maxGap
     }
 
-    // --- RGB → HSL helpers ---
-
     private fun hexToRgb(hex: String): Triple<Double, Double, Double>? {
         val s = hex.removePrefix("#")
         if (s.length != 6) return null
@@ -76,35 +100,5 @@ object ColorHarmony {
             val b = (v and 0xFF) / 255.0
             Triple(r, g, b)
         } catch (_: NumberFormatException) { null }
-    }
-
-    private fun hexToHue(hex: String): Double? {
-        val (r, g, b) = hexToRgb(hex) ?: return null
-        val maxV = max(r, max(g, b))
-        val minV = min(r, min(g, b))
-        val d = maxV - minV
-        if (d == 0.0) return 0.0
-        val h = when (maxV) {
-            r -> ((g - b) / d) % 6.0
-            g -> ((b - r) / d) + 2.0
-            else -> ((r - g) / d) + 4.0
-        }
-        val hue = h * 60.0
-        return if (hue < 0) hue + 360.0 else hue
-    }
-
-    private fun hexToLightness(hex: String): Double {
-        val (r, g, b) = hexToRgb(hex) ?: return 0.5
-        return (max(r, max(g, b)) + min(r, min(g, b))) / 2.0
-    }
-
-    private fun hexToSaturation(hex: String): Double {
-        val (r, g, b) = hexToRgb(hex) ?: return 0.0
-        val maxV = max(r, max(g, b))
-        val minV = min(r, min(g, b))
-        val l = (maxV + minV) / 2.0
-        if (maxV == minV) return 0.0
-        val d = maxV - minV
-        return if (l > 0.5) d / (2.0 - maxV - minV) else d / (maxV + minV)
     }
 }

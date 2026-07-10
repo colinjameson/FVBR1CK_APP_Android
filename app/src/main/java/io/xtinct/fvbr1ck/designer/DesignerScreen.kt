@@ -85,7 +85,7 @@ fun DesignerScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            OutfitBadges()
+            OutfitBadges(outfit = state.currentOutfit)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -205,8 +205,8 @@ private fun PoseChips(pose: AvatarPose, onPose: (AvatarPose) -> Unit) {
 }
 
 @Composable
-private fun OutfitBadges() {
-    val score = OutfitScorer.score(io.xtinct.fvbr1ck.models.Outfit(items = emptyList()))
+private fun OutfitBadges(outfit: io.xtinct.fvbr1ck.models.Outfit) {
+    val score = OutfitScorer.score(outfit)
     Row(
         modifier = Modifier
             .background(Theme.carbon.copy(alpha = 0.7f))
