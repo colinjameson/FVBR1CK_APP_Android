@@ -1,7 +1,10 @@
 package io.xtinct.fvbr1ck
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -23,12 +26,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import io.xtinct.fvbr1ck.designsystem.Theme
 import io.xtinct.fvbr1ck.designer.AvatarScene
 import io.xtinct.fvbr1ck.designer.DesignerScreen
 import io.xtinct.fvbr1ck.models.BodyMeasurements
 import io.xtinct.fvbr1ck.scan.ScanIntroScreen
 import io.xtinct.fvbr1ck.wardrobe.WardrobeScreen
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -76,17 +85,7 @@ private fun App() {
                         dest = Destination.DESIGNER
                     },
                     onInstallArCore = {
-                        try {
-                            val apkUrl = "https://zo.pub/colinjameson/fvbr1ck-arcore-apk/Google_Play_Services_for_AR_1.51.0.apk"
-                            val intent = android.content.Intent(
-                                android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse(apkUrl),
-                            )
-                            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                            context.startActivity(intent)
-                        } catch (t: Throwable) {
-                            Log.w("FVBR1CK", "Could not launch ARCore download", t)
-                        }
+                        scope.launch { installArCore(context) }
                     }
                 )
                 Destination.DESIGNER -> DesignerScreen(
@@ -109,6 +108,49 @@ private fun App() {
                     onBack = { dest = Destination.DESIGNER }
                 )
             }
+        }
+    }
+}
+
+private const val ARCORE_APK_URL =
+    "https://zo.pub/colinjameson/fvbr1ck-arcore-apk/Google_Play_Services_for_AR_1.51.0.apk"
+private const val ARCORE_APK_FILE = "Google_Play_Services_for_AR_1.51.0.apk"
+private const val ARCORE_AUTHORITY = "io.xtinct.fvbr1ck.fileprovider"
+
+/**
+ * Download the ARCore APK to the app's cache (if not already present) and hand it to the
+ * system installer via FileProvider. Falls back to opening the deep link in a browser only if
+ * the local install cannot be launched (e.g. a fresh device that can't resolve any browser).
+ */
+private suspend fun installArCore(context: android.content.Context) {
+    val out = File(context.cacheDir, ARCORE_APK_FILE)
+    try {
+        if (!out.exists() || out.length() < 1_000_000L) {
+            withContext(Dispatchers.IO) {
+                val conn = java.net.URL(ARCORE_APK_URL).openConnection()
+                conn.connectTimeout = 15_000
+                conn.readTimeout = 30_000
+                conn.getInputStream().use { input ->
+                    out.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+        }
+        val apk = FileProvider.getUriForFile(context, ARCORE_AUTHORITY, out)
+        val install = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(apk, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(install)
+    } catch (t: Throwable) {
+        Log.w("FVBR1CK", "ARCore local install failed; opening deep link", t)
+        try {
+            val view = Intent(Intent.ACTION_VIEW, Uri.parse(ARCORE_APK_URL)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(view)
+        } catch (t2: Throwable) {
+            Log.e("FVBR1CK", "ARCore deep-link fallback failed", t2)
+            Toast.makeText(context, "Could not start ARCore install", Toast.LENGTH_LONG).show()
         }
     }
 }
