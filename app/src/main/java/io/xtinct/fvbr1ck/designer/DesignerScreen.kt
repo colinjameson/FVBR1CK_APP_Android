@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import io.xtinct.fvbr1ck.AppState
 import io.xtinct.fvbr1ck.designsystem.HUDButton
 import io.xtinct.fvbr1ck.designsystem.HUDStyle
+import io.xtinct.fvbr1ck.designsystem.HUDFont
 import io.xtinct.fvbr1ck.designsystem.StatusPill
 import io.xtinct.fvbr1ck.designsystem.Theme
 import io.xtinct.fvbr1ck.models.Catalog
