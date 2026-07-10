@@ -13,7 +13,7 @@ import io.xtinct.fvbr1ck.models.Outfit
 import io.xtinct.fvbr1ck.models.SavedLook
 import io.xtinct.fvbr1ck.outfitengine.OutfitEngine
 import io.xtinct.fvbr1ck.outfitengine.OutfitScorer
-import io.xtinct.fvbr1ck.wardrobe.WardrobeStore
+import io.xtinct.fvbr1ck.wardrobe.WardrobeStoreShim
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.Date
@@ -29,7 +29,7 @@ import java.util.UUID
  * suspend storage calls into fire-and-forget Compose callbacks.
  */
 class AppState(
-    val wardrobe: WardrobeStore,
+    val wardrobe: WardrobeStoreShim,
     private val scope: CoroutineScope
 ) {
     var measurements by mutableStateOf<BodyMeasurements?>(null)

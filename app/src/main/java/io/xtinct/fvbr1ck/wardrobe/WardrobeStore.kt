@@ -152,6 +152,16 @@ interface WardrobeDao {
     suspend fun deleteLook(id: String)
 }
 
+interface WardrobeStoreShim {
+    val garments: StateFlow<List<Garment>>
+    val savedLooks: StateFlow<List<SavedLook>>
+    suspend fun load()
+    suspend fun add(g: Garment)
+    suspend fun remove(id: String)
+    suspend fun saveLook(s: SavedLook)
+    suspend fun deleteLook(id: String)
+}
+
 @Database(
     entities = [GarmentEntity::class, SavedLookEntity::class],
     version = 1,
@@ -161,11 +171,11 @@ abstract class WardrobeDatabase : RoomDatabase() {
     abstract fun dao(): WardrobeDao
 }
 
-class WardrobeStore(private val dao: WardrobeDao) {
+class WardrobeStore(private val dao: WardrobeDao) : WardrobeStoreShim {
     private val _garments = MutableStateFlow<List<Garment>>(emptyList())
-    val garments: StateFlow<List<Garment>> = _garments.asStateFlow()
+    override val garments: StateFlow<List<Garment>> = _garments.asStateFlow()
 
-    val savedLooks: StateFlow<List<SavedLook>> =
+    override val savedLooks: StateFlow<List<SavedLook>> =
         dao.observeLooks()
             .map { rows -> rows.map { it.toModel() } }
             .stateIn(
@@ -174,7 +184,7 @@ class WardrobeStore(private val dao: WardrobeDao) {
                 initialValue = emptyList()
             )
 
-    suspend fun load() {
+    override suspend fun load() {
         val existing = dao.loadAll()
         if (existing.isEmpty()) {
             Catalog.default.forEach { dao.upsert(GarmentEntity.fromModel(it)) }
@@ -182,21 +192,21 @@ class WardrobeStore(private val dao: WardrobeDao) {
         _garments.value = dao.loadAll().map { it.toModel() }
     }
 
-    suspend fun add(g: Garment) {
+    override suspend fun add(g: Garment) {
         dao.upsert(GarmentEntity.fromModel(g))
         _garments.value = dao.loadAll().map { it.toModel() }
     }
 
-    suspend fun remove(id: String) {
+    override suspend fun remove(id: String) {
         dao.delete(id)
         _garments.value = dao.loadAll().map { it.toModel() }
     }
 
-    suspend fun saveLook(s: SavedLook) {
+    override suspend fun saveLook(s: SavedLook) {
         dao.upsertLook(SavedLookEntity.fromModel(s))
     }
 
-    suspend fun deleteLook(id: String) {
+    override suspend fun deleteLook(id: String) {
         dao.deleteLook(id)
     }
 

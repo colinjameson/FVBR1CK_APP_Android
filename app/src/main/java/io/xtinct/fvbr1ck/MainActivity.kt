@@ -1,12 +1,17 @@
 package io.xtinct.fvbr1ck
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -15,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.xtinct.fvbr1ck.designsystem.Theme
 import io.xtinct.fvbr1ck.designer.AvatarScene
 import io.xtinct.fvbr1ck.designer.DesignerScreen
@@ -25,7 +32,13 @@ import io.xtinct.fvbr1ck.wardrobe.WardrobeScreen
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { App() }
+        try {
+            setContent { App() }
+        } catch (t: Throwable) {
+            Log.e("FVBR1CK", "App failed to start", t)
+            // Fallback UI so the process doesn't die silently.
+            setContent { FatalErrorScreen(t) }
+        }
     }
 }
 
@@ -74,6 +87,25 @@ private fun App() {
                     onDeleteLook = { app.deleteLook(it.name) },
                     onBack = { dest = Destination.DESIGNER }
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FatalErrorScreen(t: Throwable) {
+    Surface(modifier = Modifier.fillMaxSize().background(Theme.void)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("ATELIER FAILED TO START", color = Theme.danger, fontSize = 18.sp)
+            Text(t.javaClass.simpleName, color = Theme.bone, fontSize = 14.sp)
+            Text(t.message ?: "(no message)", color = Theme.bone, fontSize = 12.sp)
+            t.stackTrace.take(12).forEach {
+                Text("at ${it.className}.${it.methodName}", color = Theme.bone.copy(alpha = 0.6f), fontSize = 10.sp)
             }
         }
     }

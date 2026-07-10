@@ -10,13 +10,21 @@ import io.xtinct.fvbr1ck.models.Outfit
  * that swap their material when the outfit changes.
  *
  * Mirrors iOS `AvatarScene.swift`.
+ *
+ * Filament / ARCore aren't initialised in this build — the placeholders
+ * here just record state so the Compose layer can render without
+ * touching JNI. Once we ship the `.filamat` binary + a proper Engine
+ * we can replace [update] / [setPose] with real render calls.
  */
 class AvatarScene(
     measurements: io.xtinct.fvbr1ck.models.BodyMeasurements? = null
 ) {
     val avatar: AvatarMesh = AvatarMesh(measurements ?: io.xtinct.fvbr1ck.models.BodyMeasurements.DEMO)
     private val overlays: MutableMap<GarmentCategory, Int> = mutableMapOf()
-    private var currentOutfit = Outfit()
+    var currentOutfit: Outfit = Outfit()
+        private set
+    var currentPose: AvatarPose = AvatarPose.Standing
+        private set
 
     fun update(outfit: Outfit) {
         currentOutfit = outfit
@@ -24,14 +32,14 @@ class AvatarScene(
             val entity = overlays[cat] ?: continue
             val item = outfit.itemIn(cat)
             if (item != null) {
-                // apply Material to entity via RenderableManager
-                val material = FabricMaterial.make(null, item.fabricType, item.colorHex)
-                // engine.renderableManager.setMaterialInstanceAt(entity, 0, material)
+                // Production: engine.renderableManager.setMaterialInstanceAt(entity, 0, material)
+                FabricMaterial.make(null, item.fabricType, item.colorHex)
             }
         }
     }
 
     fun setPose(pose: AvatarPose) {
-        // Soft idle bob/walk via TransformManager. See AvatarAnimation.kt.
+        currentPose = pose
+        // Production: TransformManager animation hooks.
     }
 }
