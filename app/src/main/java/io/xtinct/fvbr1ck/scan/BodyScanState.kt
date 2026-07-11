@@ -1,5 +1,7 @@
 package io.xtinct.fvbr1ck.scan
 
+import android.content.Context
+import com.google.ar.core.ArCoreApk
 import io.xtinct.fvbr1ck.models.BodyMeasurements
 
 /**
@@ -28,4 +30,24 @@ data class ScanCapabilities(
     val canUseLidar: Boolean get() = arCoreSupported && depthSupported
     val canUseColorOnly: Boolean get() = arCoreSupported
     val demoOnly: Boolean get() = !arCoreSupported
+
+    companion object {
+        /**
+         * Probe the running device. Safe to call from `onCreate`; does not
+         * block on the ARCore install flow (the user-facing prompt lives
+         * elsewhere in the scan screen).
+         */
+        fun fromContext(context: Context): ScanCapabilities {
+            val arAvailable = try {
+                ArCoreApk.getInstance().checkAvailability(context) ==
+                    ArCoreApk.Availability.SUPPORTED_INSTALLED
+            } catch (_: Throwable) { false }
+            val cameraX = ScanCameraController.isAvailable(context)
+            return ScanCapabilities(
+                arCoreSupported = arAvailable,
+                depthSupported = arAvailable,
+                cameraXReady = cameraX
+            )
+        }
+    }
 }

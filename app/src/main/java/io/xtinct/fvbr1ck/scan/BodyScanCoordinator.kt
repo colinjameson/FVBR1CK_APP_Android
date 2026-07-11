@@ -6,7 +6,6 @@ import androidx.camera.core.CameraSelector
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.ar.core.ArCoreApk
 import com.google.ar.core.Config
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
@@ -35,18 +34,7 @@ class BodyScanCoordinator(private val context: Context) : ViewModel() {
     private var captureFrames = 0
     private val targetFrames = 120
 
-    fun detectCapabilities(): ScanCapabilities {
-        val arAvailable = try {
-            ArCoreApk.getInstance().checkAvailability(context) ==
-                ArCoreApk.Availability.SUPPORTED_INSTALLED
-        } catch (_: Throwable) { false }
-        val cameraX = ScanCameraController.isAvailable(context)
-        return ScanCapabilities(
-            arCoreSupported = arAvailable,
-            depthSupported = arAvailable,
-            cameraXReady = cameraX
-        )
-    }
+    fun detectCapabilities(): ScanCapabilities = ScanCapabilities.fromContext(context)
 
     fun start(activity: Activity) {
         viewModelScope.launch {

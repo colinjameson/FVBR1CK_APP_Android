@@ -19,20 +19,23 @@ import io.xtinct.fvbr1ck.designsystem.Theme
 import io.xtinct.fvbr1ck.designer.AvatarScene
 import io.xtinct.fvbr1ck.designer.DesignerScreen
 import io.xtinct.fvbr1ck.models.BodyMeasurements
+import io.xtinct.fvbr1ck.scan.BodyScanCoordinator
 import io.xtinct.fvbr1ck.scan.ScanIntroScreen
 import io.xtinct.fvbr1ck.wardrobe.WardrobeScreen
 
 class MainActivity : ComponentActivity() {
+    private val scanCoordinator by lazy { BodyScanCoordinator(applicationContext) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { App() }
+        setContent { App(scanCoordinator) }
     }
 }
 
 private enum class Destination { INTRO, DESIGNER, WARDROBE }
 
 @Composable
-private fun App() {
+private fun App(scanCoordinator: BodyScanCoordinator) {
     val scope = rememberCoroutineScope()
     val app = remember { AppState(Fvbr1ckApplication.instance.wardrobe, scope) }
     var dest by remember {
@@ -42,13 +45,13 @@ private fun App() {
     }
     val garments by app.wardrobe.garments.collectAsState()
     val savedLooks by app.wardrobe.savedLooks.collectAsState()
+    val caps by scanCoordinator.capabilities.collectAsState()
 
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize().background(Theme.void)) {
             when (dest) {
                 Destination.INTRO -> ScanIntroScreen(
-                    supportsBodyTracking = true,
-                    supportsLiDAR = false,
+                    capabilities = caps,
                     onBeginScan = { dest = Destination.DESIGNER },
                     onUseDemo = {
                         app.setMeasurementsIfAbsent(BodyMeasurements.DEMO)
