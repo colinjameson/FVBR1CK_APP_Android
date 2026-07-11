@@ -23,8 +23,7 @@ import io.xtinct.fvbr1ck.designsystem.Theme
  */
 @Composable
 fun ScanIntroScreen(
-    supportsBodyTracking: Boolean,
-    supportsLiDAR: Boolean,
+    capabilities: ScanCapabilities,
     onBeginScan: () -> Unit,
     onUseDemo: () -> Unit
 ) {
@@ -42,8 +41,7 @@ fun ScanIntroScreen(
             Steps()
             Spacer(Modifier.weight(1f))
             Actions(
-                supportsBodyTracking = supportsBodyTracking,
-                supportsLiDAR = supportsLiDAR,
+                capabilities = capabilities,
                 onBeginScan = onBeginScan,
                 onUseDemo = onUseDemo
             )
@@ -119,22 +117,21 @@ private fun StepRow(number: String, title: String, detail: String) {
 
 @Composable
 private fun Actions(
-    supportsBodyTracking: Boolean,
-    supportsLiDAR: Boolean,
+    capabilities: ScanCapabilities,
     onBeginScan: () -> Unit,
     onUseDemo: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (supportsBodyTracking) {
+        if (capabilities.canUseColorOnly) {
             HUDButton(
-                label = "Begin Scan",
+                label = if (capabilities.canUseLidar) "Begin Scan · LiDAR" else "Begin Scan",
                 icon = Icons.Filled.ViewInAr,
                 style = io.xtinct.fvbr1ck.designsystem.HUDStyle.Primary,
                 onClick = onBeginScan
             )
         } else {
             androidx.compose.material3.Text(
-                text = "ARCore body tracking isn't available on this device.",
+                text = "ARCore isn't available on this device. Demo dimensions will be used.",
                 color = Theme.danger,
                 fontSize = 13.sp
             )
